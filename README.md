@@ -102,6 +102,10 @@ You need **Two Terminals** to run this project (one for Backend, one for Fronten
 
 ---
 
+## 👥 Contributors
 
+This project was developed as a final exam delivery for **KIUA1008 (Human-Centred Design Principles for AI Systems)** at INN University.
 
-
+* **Pedro**
+* **Fredrik**
+* **Engebret**
