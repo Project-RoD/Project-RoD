@@ -23,7 +23,7 @@ Disclaimer: Some of the Gifs take a while to load
 
 ---
 
-## ✨ Key Features & Modules
+## Key Features & Modules
 
 RoD is built as an integrated ecosystem, not just a chatbot. Key modules include:
 
@@ -36,7 +36,7 @@ RoD is built as an integrated ecosystem, not just a chatbot. Key modules include
 
 ---
 
-## 🤖 How it Works & Tech Stack
+## How it Works & Tech Stack
 
 The application uses a separated Client-Server architecture to handle heavy logic on the backend and UI responsiveness on the frontend.
 
@@ -55,7 +55,7 @@ To prevent API latency, the Media Hub never fetches live data on the read path. 
 
 ---
 
-## 🚀 How to Run
+## How to Run
 
 You need **Two Terminals** to run this project (one for Backend, one for Frontend).
 
@@ -102,10 +102,10 @@ You need **Two Terminals** to run this project (one for Backend, one for Fronten
 
 ---
 
-## 👥 Contributors
+## Contributors
 
 This project was developed as a final exam delivery for **KIUA1008 (Human-Centred Design Principles for AI Systems)** at INN University.
 
-* **Pedro**
-* **Fredrik**
-* **Engebret**
+* [Engebret Smidesang](https://www.linkedin.com/in/engebret-haugum-smidesang-8b2006370/)
+* [Fredrik Rogneslien](https://www.linkedin.com/in/fredrik-rogneslien-976067180/)
+* [Pedro Torrão](https://www.linkedin.com/in/pedro-torrao/)
