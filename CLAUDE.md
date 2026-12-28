@@ -4,6 +4,8 @@ An app for practising Norwegian by chatting with an AI, with grammar feedback.
 React Native/Expo app in `RodApp/`, Python/FastAPI + SQLite backend in `rod_backend/`.
 
 ## Working rules
+- If `docs/PLAN.md` exists, read it at the start of every session. It is a private local file: never commit it.
+- Tick off a task in the plan when its pull request is merged. Ask before changing goals, order or dates.
 - One issue, one branch, one small pull request.
 - Never commit straight to `main`.
 - Ask before pushing, merging or adding a new library.
