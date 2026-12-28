@@ -94,7 +94,11 @@ You need **Two Terminals** to run this project (one for Backend, one for Fronten
     ```bash
     npm install
     ```
-3.  **Configure IP:** Open `constants/config.ts` and update `API_BASE_URL` to your computer's local IPv4 address.
+3.  **Set the server address:** Copy `.env.example` to `.env` and fill in your computer's local IPv4 address (run `ipconfig` on Windows). Git ignores `.env`, so your address stays on your computer.
+    ```env
+    EXPO_PUBLIC_API_URL=http://192.168.1.50:8000
+    ```
+    After changing it, restart the app with `npx expo start -c`.
 4.  **Run the App:**
     ```bash
     npx expo start -c

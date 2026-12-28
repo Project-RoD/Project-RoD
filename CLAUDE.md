@@ -29,7 +29,7 @@ App, from `RodApp/`:
 npm install
 npx expo start -c
 ```
-- `API_BASE_URL` in `constants/config.ts` must be this computer's local IPv4 address.
+- Needs `RodApp/.env` (copy `.env.example`) with this computer's local IPv4 address. Restart with `-c` after changing it.
 
 ## Check
 From `RodApp/`:
@@ -52,5 +52,5 @@ For free testing, use fake keys and point `OPENAI_BASE_URL` at a local fake serv
   `stt`/`tts` = speech in/out, `media` = NRK news, `db` = all SQL
 - `rod_backend/rod.db`: local database, created on first start, not in git
 - `RodApp/app/`: screens, where file name = route. `(tabs)/chat.tsx` is the main one
-- `RodApp/constants/config.ts`: server address and endpoint URLs
+- `RodApp/constants/config.ts`: endpoint URLs, built from the address in `RodApp/.env`
 - `RodApp/utils/user_manager.ts`: creates and stores the device's user ID
