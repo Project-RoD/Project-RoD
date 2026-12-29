@@ -186,7 +186,8 @@ export default function ChatScreen() {
     setIsRecording(false);
     try {
       await recorder.stop();
-      await setAudioModeAsync({ allowsRecording: false });
+      // Without playsInSilentMode, Android turns it off and RoD is mute on vibrate
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       if (recorder.uri) transcribeAudio(recorder.uri);
     } catch (err) { console.error(err); }
   };
