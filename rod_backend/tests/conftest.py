@@ -7,6 +7,7 @@ import os
 from datetime import datetime
 from types import SimpleNamespace
 
+import ffmpeg
 import pytest
 
 # Set before the app is imported, so it never uses the real keys from .env
@@ -18,6 +19,7 @@ from fastapi.testclient import TestClient
 import main
 import src.services.db_service as db
 import src.services.grammar_check_service as grammar_check_service
+import src.services.stt_service as stt_service
 import src.services.textgen_service as textgen_service
 
 
@@ -36,6 +38,28 @@ class FakeAI:
             raise ConnectionError("The fake AI is down")
         message = SimpleNamespace(content=self.answer)
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+class FakeSpeechToText:
+    """Stands in for OpenAI's speech to text, and for FFmpeg, which GitHub doesn't have."""
+
+    def __init__(self):
+        self.text = "Hei, jeg heter Kari"
+        self.is_down = False
+        self.can_convert = True
+        self.files = []
+        self.audio = SimpleNamespace(transcriptions=SimpleNamespace(create=self._create))
+
+    def convert(self, recording, wav):
+        self.files += [recording, wav]
+        if not self.can_convert:
+            raise ffmpeg.Error("ffmpeg", b"", b"Invalid data")
+        wav.write_bytes(recording.read_bytes())
+
+    async def _create(self, model, file, **options):
+        if self.is_down:
+            raise ConnectionError("The fake AI is down")
+        return SimpleNamespace(text=self.text)
 
 
 class App:
@@ -86,6 +110,15 @@ def checker(monkeypatch):
     """The AI that checks grammar. Finds no mistakes unless a test says so."""
     fake = FakeAI(json.dumps({"has_error": False, "correction": "", "explanation": ""}))
     monkeypatch.setattr(grammar_check_service, "client", fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def speech(monkeypatch):
+    """The AI that turns voice messages into text."""
+    fake = FakeSpeechToText()
+    monkeypatch.setattr(stt_service, "client", fake)
+    monkeypatch.setattr(stt_service, "_convert_to_wav", fake.convert)
     return fake
 
 
