@@ -47,6 +47,23 @@ def test_new_chat_starts_without_the_old_messages(app, rod):
     assert history == [{"role": "user", "content": "Hei igjen"}]
 
 
+# Given two chats
+# When the user sends a message in the older one
+# Then it is saved there, RoD sees only that chat, and the newer one doesn't change
+def test_an_older_chat_can_be_continued(app, rod):
+    older = app.chat("Jeg liker fotball")["conversation_id"]
+    newer = app.chat("Jeg liker kaffe", new_chat=True)["conversation_id"]
+    newer_messages = app.messages(newer)
+
+    reply = app.chat("Hvem vant kampen?", conversation_id=older)
+
+    assert reply["conversation_id"] == older
+    assert "Hvem vant kampen?" in str(app.messages(older))
+    assert "Jeg liker fotball" in str(rod.requests[-1])
+    assert "Jeg liker kaffe" not in str(rod.requests[-1])
+    assert app.messages(newer) == newer_messages
+
+
 # Given a user on level B1
 # When they chat
 # Then RoD gets the B1 instructions, not the beginner ones
