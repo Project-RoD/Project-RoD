@@ -36,12 +36,21 @@ export function startNewChat(article: Article | null = null) {
 }
 
 export function openChat(conversationId: number) {
+  // Already open: keep the key, so a reply on its way still finds the chat
+  if (current?.conversationId === conversationId) return setCurrentChat({ ...current, lastUsed: Date.now() });
   return setCurrentChat({ key: Crypto.randomUUID(), conversationId, article: null, lastUsed: Date.now() });
+}
+
+type ChatId = Pick<CurrentChat, 'key' | 'conversationId'>;
+
+/** A chat gets a new key when the user leaves it and opens it again, but its ID stays the same. */
+export function isSameChat(a: ChatId, b: ChatId) {
+  return a.key === b.key || (a.conversationId !== null && a.conversationId === b.conversationId);
 }
 
 /** Call this after each reply, so the timeout starts over. */
 export async function chatWasUsed(key: string, conversationId: number) {
-  if (current?.key !== key) return; // The user has opened another chat in the meantime
+  if (!current || !isSameChat(current, { key, conversationId })) return; // Another chat is open now
   await setCurrentChat({ ...current, conversationId, lastUsed: Date.now() });
 }
 

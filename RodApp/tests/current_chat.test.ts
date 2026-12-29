@@ -102,6 +102,53 @@ test('a late reply does not take over a new chat', async () => {
   expect(chat.conversationId).toBeNull();
 });
 
+// Given a user who is waiting for a reply
+// When they pick the same chat in History before it arrives
+// Then it is still the same chat, so the reply shows up
+test('opening the chat you are already in keeps it open', async () => {
+  const app = openApp();
+  const waiting = await app.openChat(12);
+
+  const reopened = await app.openChat(12);
+
+  expect(reopened.key).toBe(waiting.key);
+});
+
+// Given a user who is waiting for a reply
+// When they start a new chat and go back to the old one before it arrives
+// Then the reply still belongs to the chat they are in
+test.each([
+  ['an older chat', 12],
+  ['a chat that had no ID yet', null],
+])('a late reply finds its chat again: %s', async (_name, id) => {
+  setTime('2027-03-01T10:00:00');
+  const app = openApp();
+  const waiting = id ? await app.openChat(id) : await app.startNewChat();
+  await app.startNewChat();
+  const reopened = await app.openChat(12);
+
+  setTime('2027-03-01T14:00:00');
+  const answered = { ...waiting, conversationId: 12 };
+  await app.chatWasUsed(answered.key, answered.conversationId);
+
+  expect(app.isSameChat(answered, reopened)).toBe(true);
+  // The reply counts as using the chat, so it is still open 6 hours after it was opened
+  setTime('2027-03-01T16:00:00');
+  expect((await app.getCurrentChat()).conversationId).toBe(12);
+});
+
+// Given two different chats
+// When a reply arrives for one of them
+// Then it doesn't show up in the other, even if both are new and have no ID yet
+test('a reply does not end up in another chat', async () => {
+  const app = openApp();
+  const first = await app.startNewChat();
+  const second = await app.startNewChat();
+
+  expect(app.isSameChat(first, second)).toBe(false);
+  expect(app.isSameChat({ ...first, conversationId: 12 }, { ...second, conversationId: 34 })).toBe(false);
+});
+
 // Given saved data that can't be read
 // When the user opens Chat
 // Then they get a new chat instead of a crash
