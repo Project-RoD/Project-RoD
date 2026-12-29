@@ -324,7 +324,7 @@ export default function ChatScreen() {
                         ) : (
                             feedbackList.map((item, index) => (
                                 <View key={index} style={styles.feedbackCard}>
-                                    <Text style={styles.fbOriginal}>"{item.user_text}"</Text>
+                                    <Text style={styles.fbOriginal}>&quot;{item.user_text}&quot;</Text>
                                     <Text style={styles.fbCorrection}>✅ {item.correction}</Text>
                                     <Text style={styles.fbExplanation}>ℹ️ {item.explanation}</Text>
                                 </View>
