@@ -16,7 +16,7 @@ import { DeviceEventEmitter } from 'react-native';
 
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
-import { chatWasUsed, CurrentChat, getCurrentChat, startNewChat } from '../../utils/current_chat';
+import { chatWasUsed, CurrentChat, getCurrentChat, isSameChat, startNewChat } from '../../utils/current_chat';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -38,7 +38,9 @@ export default function ChatScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [chat, setChat] = useState<CurrentChat | null>(null);
   const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const shownKey = useRef<string | null>(null); // The chat on the screen right now
+  const shownChat = useRef<CurrentChat | null>(null); // The chat on the screen right now
+  const waitingFor = useRef(new Set<CurrentChat>()); // Chats where RoD hasn't replied yet
+  const latestLoad = useRef(0);
 
   const flatListRef = useRef<FlatList>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -83,15 +85,18 @@ export default function ChatScreen() {
   }, [navigation, chat]);
 
   // 2. OPEN THE RIGHT CHAT
+  // The user can open another chat, and come back, while RoD is replying
+  const isShown = (target: CurrentChat) => shownChat.current !== null && isSameChat(target, shownChat.current);
+
   const showCurrentChat = async () => {
     const current = await getCurrentChat();
-    if (current.key === shownKey.current) return; // Already on the screen
+    if (current.key === shownChat.current?.key) return; // Already on the screen
 
-    shownKey.current = current.key;
+    shownChat.current = current;
     setChat(current);
     setMessages([]);
     setFeedbackList([]);
-    setIsLoading(false);
+    setIsLoading(isWaiting());
 
     if (current.conversationId !== null) {
       loadMessages(current);
@@ -101,20 +106,26 @@ export default function ChatScreen() {
     }
   };
 
+  const isWaiting = () => [...waitingFor.current].some(isShown);
+
   const loadMessages = async (target: CurrentChat) => {
-    const isShown = () => shownKey.current === target.key;
+    // An older answer must not replace a newer one
+    const load = ++latestLoad.current;
+    const isLatest = () => load === latestLoad.current && isShown(target);
     setHistoryStatus('loading');
     try {
       const res = await fetch(`${ENDPOINTS.GET_CHAT}/${target.conversationId}`);
       if (!res.ok) throw new Error('Backend Error');
       const data = await res.json();
-      if (!isShown()) return;
+      if (!isLatest()) return;
       if (data.messages.length === 0) return startAndShowNewChat(); // It no longer exists
       setMessages(data.messages);
       setHistoryStatus('ready');
     } catch (e) {
       console.error("Failed to load history", e);
-      if (isShown()) setHistoryStatus('failed');
+      if (!isLatest()) return;
+      setMessages([]); // Makes room for "Try again"
+      setHistoryStatus('failed');
     }
   };
 
@@ -205,7 +216,8 @@ export default function ChatScreen() {
   };
 
   const transcribeAudio = async (target: CurrentChat, fileUri: string) => {
-    setIsLoading(true);
+    waitingFor.current.add(target);
+    setIsLoading(isWaiting());
     const formData = new FormData();
     formData.append('audio_file', new File(fileUri) as any);
     try {
@@ -216,15 +228,14 @@ export default function ChatScreen() {
       sendMessage(target, result.text, 'speech');
     } catch (error) {
       Alert.alert('Error', 'Could not understand audio.');
-      if (shownKey.current === target.key) setIsLoading(false);
+      waitingFor.current.delete(target);
+      setIsLoading(isWaiting());
     }
   };
 
   const sendMessage = async (target: CurrentChat, text: string, source: 'text' | 'speech') => {
-    // The user can open another chat while RoD is replying
-    const isShown = () => shownKey.current === target.key;
-
-    if (isShown()) {
+    waitingFor.current.add(target);
+    if (isShown(target)) {
       setMessages((prev) => [...prev, { role: 'user', content: text }]);
       setIsLoading(true);
     }
@@ -251,18 +262,26 @@ export default function ChatScreen() {
 
       const data = await response.json();
       chatWasUsed(target.key, data.conversation_id);
-      if (!isShown()) return;
 
-      setChat({ ...target, conversationId: data.conversation_id });
-      setMessages((prev) => [...prev, { role: 'assistant', content: data.content }]);
+      const answered = { ...target, conversationId: data.conversation_id };
+      if (!isShown(answered)) return;
+
+      if (shownChat.current?.key === target.key) {
+        shownChat.current = answered;
+        setChat(answered);
+        setMessages((prev) => [...prev, { role: 'assistant', content: data.content }]);
+      } else {
+        loadMessages(answered); // Left and opened again, so get everything that was saved
+      }
 
       if (source === 'speech') playResponseAudio(data.content);
 
     } catch (error) {
       console.error("Failed to send", error);
-      if (isShown()) setMessages((prev) => [...prev, { role: 'assistant', content: "Connection failed." }]);
+      if (isShown(target)) setMessages((prev) => [...prev, { role: 'assistant', content: "Connection failed." }]);
     } finally {
-      if (isShown()) setIsLoading(false);
+      waitingFor.current.delete(target);
+      setIsLoading(isWaiting());
     }
   };
 
