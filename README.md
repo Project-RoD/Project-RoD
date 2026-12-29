@@ -57,59 +57,84 @@ To prevent API latency, the Media Hub never fetches live data on the read path. 
 
 ## How to Run
 
-You need **Two Terminals** to run this project (one for Backend, one for Frontend).
+RoD has two parts: a backend that runs on your computer, and an app that runs on your phone. You need one terminal for each. The commands are for Windows PowerShell.
 
-### Prerequisites
-* **Node.js** & **npm**
-* **Python 3.10+**
-* **FFMPEG:** Must be installed and added to your System PATH (Required for audio processing).
+### What you need
 
-### Terminal 1: The Backend
+* **Python 3.14** and **Node.js 24**. These are the versions we test with.
+* **FFmpeg**, for voice messages. Install it with `winget install ffmpeg` and open a new terminal.
+* An **OpenAI** API key with credits, and an **ElevenLabs** API key (the free plan works).
+* An Android phone with **Expo Go**, on the same Wi-Fi as your computer.
 
-1.  **Navigate to the backend:**
-    ```bash
-    cd rod_backend
-    ```
-2.  **Install Dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-3.  **Configure Keys:** Create a `.env` file in `rod_backend/` with your API keys:
-    ```env
-    OPENAI_API_KEY="sk-..."
-    ELEVENLABS_API_KEY="sk-..."
-    ```
-4.  **Run the Server:**
-    ```bash
-    uvicorn main:app --reload --host 0.0.0.0
-    ```
+### What costs money
 
-### Terminal 2: The Frontend
+| When you | RoD uses |
+|---|---|
+| Send a message | OpenAI twice: for the reply and the grammar check |
+| Send a voice message | Also OpenAI to understand it, and ElevenLabs credits for the spoken reply |
+| Open the home screen or the Media Hub | OpenAI once for each new article, up to 20 at a time |
 
-1.  **Navigate to the app:**
-    ```bash
-    cd RodApp
-    ```
-2.  **Install Dependencies:**
-    ```bash
-    npm install
-    ```
-3.  **Set the server address:** Copy `.env.example` to `.env` and fill in your computer's local IPv4 address (run `ipconfig` on Windows). Git ignores `.env`, so your address stays on your computer.
-    ```env
-    EXPO_PUBLIC_API_URL=http://192.168.1.50:8000
-    ```
-    After changing it, restart the app with `npx expo start -c`.
-4.  **Run the App:**
-    ```bash
-    npx expo start -c
-    ```
+Set a spending limit in your OpenAI account before you start.
+
+### 1. Get the code
+
+```powershell
+git clone https://github.com/Project-RoD/Project-RoD.git
+cd Project-RoD
+```
+
+### 2. Start the backend
+
+```powershell
+cd rod_backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -r ..\requirements.txt
+copy .env.example .env
+```
+
+Open `rod_backend/.env` and fill in your two keys. Git ignores this file, so your keys stay on your computer. Then start the backend:
+
+```powershell
+.venv\Scripts\python -m uvicorn main:app --host 0.0.0.0
+```
+
+It works when http://localhost:8000/docs opens in your browser. If Windows asks, allow Python on private networks, or your phone can't reach it.
+
+### 3. Start the app
+
+Open a second terminal in the `Project-RoD` folder:
+
+```powershell
+cd RodApp
+npm install
+copy .env.example .env
+ipconfig
+```
+
+Find your **IPv4 Address** in the `ipconfig` output, and put it in `RodApp/.env`:
+
+```env
+EXPO_PUBLIC_API_URL=http://192.168.1.50:8000
+```
+
+Then start the app, and scan the QR code with Expo Go:
+
+```powershell
+npx expo start -c
+```
+
+### If something doesn't work
+
+* **The app opens, but nothing loads:** open `http://<your IPv4 address>:8000/docs` in the browser on your phone. If that doesn't open either, check that both are on the same Wi-Fi, and that the Windows firewall allows Python.
+* **Expo Go says the project is incompatible:** the project uses Expo SDK 58. Get the matching Expo Go from [expo.dev/go](https://expo.dev/go).
+* **You changed `RodApp/.env`:** restart the app with `npx expo start -c`.
 
 ### Running the Tests
 
 From `rod_backend/`:
-```bash
-pip install -r ../requirements-dev.txt
-python -m pytest
+```powershell
+.venv\Scripts\python -m pip install -r ..\requirements-dev.txt
+.venv\Scripts\python -m pytest
 ```
 The tests use a fake AI and a temporary database, so they are free, need no API keys and never touch your own data. "1 xfailed" is a known bug that has its own issue.
 
