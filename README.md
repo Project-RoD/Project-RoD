@@ -51,14 +51,27 @@ The check runs after the reply is sent, so you don't wait for it. The weak spot 
 
 ## Where RoD Is Going
 
+None of this is in the app yet. It's what we're building towards.
+
+**Practise real life.** Quests are everyday situations, such as buying something on Finn or chatting with a neighbour. RoD plays the other person, and something unexpected always happens. If you do it for real afterwards, tell RoD in Norwegian how it went.
+
+**Choose your own path to B1.** Quests form a star map with four tracks: speaking, writing, reading and listening. B1 is the North Star. You choose where to go next.
+
+**Prove your level.** When you feel ready, you take a check: a new situation, with no help. Speaking comes first. It's RoD's own assessment, not an official test result.
+
+**Get help that fits you.** RoD will remember the mistakes you often make and what you tell it about your life, and use that to choose topics and quests. You can see, correct and delete what it remembers.
+
+**A calm new design.** The dark theme is inspired by mørketida, the dark Norwegian winter. When you speak, the buttons fade away and only the words are left. A light theme inspired by midnattssol, the midnight sun, comes later.
+
 | Milestone | What it adds |
 |---|---|
-| **v0.8 Solid base** | Easy setup, automatic tests, one user ID per device |
-| **v0.9 Everything works** | Known bugs fixed, unfinished parts hidden |
-| **v0.10 Polished** | One consistent design, and a sign when you have a new correction |
-| **v0.11 B1 speaking** | Quests: practise a real situation with RoD, such as asking for help in a shop. Then a B1 speaking check |
-| **v0.12 Safe for users** | Secure accounts, cost limits, and control over your own data |
-| **v1.0 Online** | The first version for real users |
+| v0.8 Solid base | Easy setup, automatic tests, one user ID per device |
+| v0.9 Everything works | Known bugs fixed, unfinished parts hidden |
+| v0.10 Polished | The new design, and a sign when you have a new correction |
+| v0.11 B1 speaking | The first five quests and the B1 speaking check |
+| v0.12 Safe for users | Secure accounts, cost limits, and control over your own data |
+| v1.0 Online | The first version for real users |
+| After v1.0 | Writing, reading and listening tracks, and RoD's memory |
 
 Follow the progress under [milestones](https://github.com/Project-RoD/Project-RoD/milestones). Plans can change.
 
