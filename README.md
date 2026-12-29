@@ -204,6 +204,11 @@ From `rod_backend/`:
 ```
 The tests use a fake AI and a temporary database, so they are free, need no API keys and never touch your own data. "1 xfailed" is a known bug that has its own issue.
 
+The app has its own tests. From `RodApp/`:
+```bash
+npm test
+```
+
 ---
 
 ## Contributors

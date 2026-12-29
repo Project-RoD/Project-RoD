@@ -1,47 +1,41 @@
-import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
-import { Platform } from 'react-native';
+import { deleteItem, readItem, saveItem } from './storage';
 
-const USER_ID_KEY = 'rod_user_id_v1';;
+const USER_ID_KEY = 'rod_user_id_v1';
 
-// Helper to get ID
-export async function getOrCreateUserId(): Promise<{ id: string, isNew: boolean }> {
-  try {
-    // 1. Web Support 
-    if (Platform.OS === 'web') {
-      let webId = localStorage.getItem(USER_ID_KEY);
-      if (!webId) {
-        webId = Crypto.randomUUID();
-        localStorage.setItem(USER_ID_KEY, webId);
-        return { id: webId, isNew: true }; 
-      }
-      return { id: webId, isNew: false };
-    }
+interface User {
+  id: string;
+  isNew: boolean; // True until the app is closed for the first time
+}
 
-    // 2. Native Support
-    let userId = await SecureStore.getItemAsync(USER_ID_KEY);
+// Everyone who asks shares this, so two calls at the same time can't create two IDs
+let user: Promise<User> | null = null;
 
-    if (!userId) {
-      userId = Crypto.randomUUID();
-      await SecureStore.setItemAsync(USER_ID_KEY, userId);
-      console.log('🆕 Generated New Identity:', userId);
-      return { id: userId, isNew: true }; 
-    } 
-    
-    console.log('👤 Recognized Returning User:', userId);
-    return { id: userId, isNew: false };
-
-  } catch (error) {
-    
-    return { id: 'fallback', isNew: false };
+/**
+ * Throws if the ID can't be read or saved. RootLayout then shows "Try again".
+ * Never make up a temporary ID here: people would lose or share their chats.
+ */
+export function getOrCreateUserId(): Promise<User> {
+  if (!user) {
+    user = loadOrCreateUser().catch((error) => {
+      user = null; // So the next call tries again
+      throw error;
+    });
   }
+  return user;
+}
+
+async function loadOrCreateUser(): Promise<User> {
+  const savedId = await readItem(USER_ID_KEY);
+  if (savedId) return { id: savedId, isNew: false };
+
+  const newId = Crypto.randomUUID();
+  await saveItem(USER_ID_KEY, newId);
+  return { id: newId, isNew: true };
 }
 
 // Helper to clear ID (for "Logout" button later)
 export async function clearUserId() {
-  if (Platform.OS === 'web') {
-    localStorage.removeItem(USER_ID_KEY);
-  } else {
-    await SecureStore.deleteItemAsync(USER_ID_KEY);
-  }
+  await deleteItem(USER_ID_KEY);
+  user = null;
 }

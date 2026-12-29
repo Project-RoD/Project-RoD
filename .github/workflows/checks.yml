@@ -56,5 +56,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Lint
         run: npm run lint
+      - name: Run the tests
+        run: npm test
       - name: Build the Android app
         run: npx expo export --platform android --output-dir dist

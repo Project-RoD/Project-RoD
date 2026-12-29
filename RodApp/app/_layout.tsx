@@ -1,7 +1,9 @@
-import { Stack, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { router, Stack, useRouter } from 'expo-router';
 import { Image, Text, TouchableOpacity, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { API_BASE_URL } from '../constants/config';
+import { getOrCreateUserId } from '../utils/user_manager';
 
 function ProfileIcon() {
   const router = useRouter();
@@ -27,8 +29,38 @@ function MissingServerAddress() {
   );
 }
 
+function CouldNotLoadUser({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={styles.missing}>
+      <Text style={styles.missingTitle}>Something went wrong</Text>
+      <Text style={styles.missingText}>RoD couldn&apos;t load your profile on this device.</Text>
+      <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
+        <Text style={styles.retryText}>Try again</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function RootLayout() {
+  const [userStatus, setUserStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+
+  // Every screen needs the user ID, so load it before showing any of them
+  const loadUser = useCallback(async () => {
+    try {
+      const { isNew } = await getOrCreateUserId();
+      setUserStatus('ready');
+      if (isNew) setTimeout(() => router.push('/level_select'), 500);
+    } catch (e) {
+      console.error('Failed to load the user ID', e);
+      setUserStatus('failed');
+    }
+  }, []);
+
+  useEffect(() => { loadUser(); }, [loadUser]);
+
   if (!API_BASE_URL) return <MissingServerAddress />;
+  if (userStatus === 'loading') return null;
+  if (userStatus === 'failed') return <CouldNotLoadUser onRetry={loadUser} />;
 
   return (
     <>
@@ -80,6 +112,8 @@ const styles = StyleSheet.create({
   missing: { flex: 1, justifyContent: 'center', padding: 30, backgroundColor: 'white' },
   missingTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 10 },
   missingText: { fontSize: 16, lineHeight: 24 },
+  retryButton: { marginTop: 20, padding: 14, borderRadius: 10, backgroundColor: '#007AFF', alignItems: 'center' },
+  retryText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
   profileIcon: {
     width: 30,
     height: 30,

@@ -6,7 +6,6 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ENDPOINTS } from '../../constants/config';
-import { getOrCreateUserId } from '../../utils/user_manager';
 
 interface Article {
   title: string;
@@ -21,16 +20,9 @@ export default function HomeScreen() {
   const [news, setNews] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Check New User & Fetch News
+  // Fetch News
   useEffect(() => {
     const init = async () => {
-      // 1. Check Onboarding
-      const { isNew } = await getOrCreateUserId();
-      if (isNew) {
-        setTimeout(() => router.push('/level_select' as any), 500);
-      }
-
-      // 2. Fetch News
       try {
         const res = await fetch(ENDPOINTS.MEDIA_NEWS);
         const data = await res.json();
