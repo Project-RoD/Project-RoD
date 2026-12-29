@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs, useRouter } from 'expo-router';
-import { Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { ColorValue, Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { DeviceEventEmitter } from 'react-native';
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
@@ -80,7 +80,7 @@ function ProfileIcon() {
 }
 
 // TabBarIcon component
-function TabBarIcon({ path, color }: { path: any; color: string }) {
+function TabBarIcon({ path, color }: { path: any; color: ColorValue }) {
   return (
     <Image
       source={path}
@@ -93,7 +93,6 @@ function TabBarIcon({ path, color }: { path: any; color: string }) {
 export default function TabLayout() {
   return (
     <Tabs
-      initialRouteName="index" // Starts on Home
       screenOptions={{
         headerShown: true,
         tabBarActiveTintColor: '#007AFF',

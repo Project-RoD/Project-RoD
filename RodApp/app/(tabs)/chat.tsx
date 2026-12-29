@@ -4,7 +4,11 @@ import {
   Platform, ActivityIndicator, TouchableOpacity, Alert, Image, Modal, ScrollView
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Audio } from 'expo-av';
+import {
+  RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
+  useAudioPlayer, useAudioRecorder
+} from 'expo-audio';
+import { File } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useNavigation, useRouter, useFocusEffect } from 'expo-router';
 import { DeviceEventEmitter } from 'react-native';
@@ -37,8 +41,10 @@ export default function ChatScreen() {
   const [hasAutoSent, setHasAutoSent] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
-  const [recording, setRecording] = useState<Audio.Recording | null>(null);
-  const [sound, setSound] = useState<Audio.Sound | null>(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const player = useAudioPlayer(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const micHeld = useRef(false);
 
   const [feedbackVisible, setFeedbackVisible] = useState(false);
   const [feedbackList, setFeedbackList] = useState<FeedbackItem[]>([]);
@@ -136,11 +142,9 @@ export default function ChatScreen() {
   };
 
   // 5. AUDIO & SEND
-  useEffect(() => { return sound ? () => { sound.unloadAsync(); } : undefined; }, [sound]);
-
   async function playResponseAudio(text: string) {
     try {
-        if (sound) await sound.unloadAsync();
+        player.pause();
         if (text.split(' ').length < 2 && !text.includes('?')) return;
         const response = await fetch(ENDPOINTS.SYNTHESIZE, {
             method: 'POST',
@@ -150,38 +154,48 @@ export default function ChatScreen() {
         if (!response.ok) return;
         const result = await response.json();
         if (result.url) {
-            const { sound: newSound } = await Audio.Sound.createAsync({ uri: result.url }, { shouldPlay: true });
-            setSound(newSound);
+            player.replace({ uri: result.url });
+            player.play();
         }
     } catch (e) { console.error(e); }
   }
 
   const startRecording = async () => {
+    micHeld.current = true;
     try {
-      const { status } = await Audio.requestPermissionsAsync();
-      if (status !== 'granted') {
+      const { granted } = await requestRecordingPermissionsAsync();
+      if (!granted) {
         Alert.alert('Permission needed', 'Microphone permission is required.');
         return;
       }
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-      const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
-      setRecording(recording);
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      // The button may have been released while we asked for permission
+      if (!micHeld.current) {
+        await recorder.stop();
+        return;
+      }
+      recorder.record();
+      setIsRecording(true);
     } catch (err) { console.error(err); }
   };
 
   const stopRecording = async () => {
-    if (!recording) return;
-    setRecording(null);
-    await recording.stopAndUnloadAsync();
-    await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
-    const uri = recording.getURI();
-    if (uri) transcribeAudio(uri);
+    micHeld.current = false;
+    if (!recorder.isRecording) return;
+    setIsRecording(false);
+    try {
+      await recorder.stop();
+      // Without playsInSilentMode, Android turns it off and RoD is mute on vibrate
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      if (recorder.uri) transcribeAudio(recorder.uri);
+    } catch (err) { console.error(err); }
   };
 
   const transcribeAudio = async (fileUri: string) => {
     setIsLoading(true);
     const formData = new FormData();
-    formData.append('audio_file', { uri: fileUri, name: 'recording.m4a', type: 'audio/m4a' } as any);
+    formData.append('audio_file', new File(fileUri) as any);
     try {
       const response = await fetch(ENDPOINTS.TRANSCRIBE, { method: 'POST', body: formData });
       if (!response.ok) throw new Error('STT Failed');
@@ -264,7 +278,7 @@ export default function ChatScreen() {
 
         {isLoading && (
           <View style={styles.typingIndicator}>
-             <Text style={styles.typingText}>{recording ? 'Listening...' : 'Rod is typing...'}</Text>
+             <Text style={styles.typingText}>{isRecording ? 'Listening...' : 'Rod is typing...'}</Text>
              <ActivityIndicator size="small" color="#888" />
           </View>
         )}
@@ -281,7 +295,7 @@ export default function ChatScreen() {
             <Image source={require('../../assets/icons/send_icon.png')} style={styles.icon} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconButton} onPressIn={startRecording} onPressOut={stopRecording}>
-            <Image source={require('../../assets/icons/mic_icon.png')} style={[styles.icon, recording && styles.iconRecording]} />
+            <Image source={require('../../assets/icons/mic_icon.png')} style={[styles.icon, isRecording && styles.iconRecording]} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
