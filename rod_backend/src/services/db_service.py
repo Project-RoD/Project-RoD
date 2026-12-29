@@ -172,9 +172,15 @@ def update_user_streak(user_id: str):
 def get_user_streak(user_id: str) -> int:
     conn = get_connection()
     cursor = conn.cursor()
-    row = cursor.execute("SELECT streak_days FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = cursor.execute("SELECT streak_days, last_active_date FROM users WHERE id = ?", (user_id,)).fetchone()
     conn.close()
-    return row['streak_days'] if row else 0
+    if not row or not row['last_active_date']:
+        return 0
+
+    # Active yesterday still counts: the user has the rest of today to continue
+    last_date = datetime.fromisoformat(row['last_active_date']).date()
+    missed_a_day = (datetime.now().date() - last_date).days > 1
+    return 0 if missed_a_day else row['streak_days']
 
 
 # CONVERSATION FUNCTIONS

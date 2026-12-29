@@ -60,3 +60,31 @@ def test_winning_a_word_game_counts(app, set_date):
     app.win_word_game()
 
     assert app.streak() == 2
+
+
+# Given a 2-day streak, and a user who was active yesterday
+# When they open the app
+# Then the streak is still 2, because they have all day to continue it
+def test_the_streak_is_kept_until_the_day_is_over(app, set_date):
+    set_date("2027-03-01")
+    app.chat("Hei")
+    set_date("2027-03-02")
+    app.chat("Hei")
+
+    set_date("2027-03-03")
+
+    assert app.streak() == 2
+
+
+# Given a 2-day streak and one missed day
+# When the user opens the app, without chatting yet
+# Then the streak is 0
+def test_a_missed_day_shows_right_away(app, set_date):
+    set_date("2027-03-01")
+    app.chat("Hei")
+    set_date("2027-03-02")
+    app.chat("Hei")
+
+    set_date("2027-03-04")
+
+    assert app.streak() == 0
