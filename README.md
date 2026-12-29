@@ -109,7 +109,8 @@ RoD has two parts: a backend that runs on your computer, and an app that runs on
 
 * **Python 3.14** and **Node.js 24**. These are the versions we test with.
 * **FFmpeg**, for voice messages. Install it with `winget install ffmpeg` and open a new terminal.
-* An **OpenAI** API key with credits, and an **ElevenLabs** API key (the free plan works).
+* An **OpenAI** API key with credits.
+* An **ElevenLabs** API key, for RoD's voice. The free plan is enough, but you need to [create your own voice](#4-give-rod-a-voice).
 * An Android phone with **Expo Go**, on the same Wi-Fi as your computer.
 
 ### What costs money
@@ -169,10 +170,29 @@ Then start the app, and scan the QR code with Expo Go:
 npx expo start -c
 ```
 
+### 4. Give RoD a voice
+
+RoD's voices belong to our ElevenLabs account, so RoD may be silent with your key. You still get its replies as text. To hear them, create a voice of your own:
+
+1. In [ElevenLabs](https://elevenlabs.io/app), go to **Voices** > **My Voices** > **Add a new voice** > **Voice Design**.
+2. Describe the voice, for example "A friendly Norwegian in their thirties from Oslo, warm, relaxed and clear". Pick the version you like best and save it.
+3. Find it in **My Voices**, open the three-dot menu and choose **Copy voice ID**.
+4. In `rod_backend/src/services/tts_service.py`, replace the `"male"` ID with yours:
+
+   ```python
+   VOICES = {
+       "male": "your-voice-id",
+   ```
+
+5. Stop the backend with Ctrl+C and start it again. Then send RoD a voice message. It only speaks when you do.
+
+Voices from ElevenLabs' Voice Library don't work here on the free plan, so create one instead of picking one there.
+
 ### If something doesn't work
 
 * **The app opens, but nothing loads:** open `http://<your IPv4 address>:8000/docs` in the browser on your phone. If that doesn't open either, check that both are on the same Wi-Fi, and that the Windows firewall allows Python.
 * **Expo Go says the project is incompatible:** the project uses Expo SDK 58. Get the matching Expo Go from [expo.dev/go](https://expo.dev/go).
+* **RoD answers your voice messages in text, but not out loud:** [give RoD a voice](#4-give-rod-a-voice). If you already did, check in ElevenLabs that your API key is allowed to use Text to Speech.
 * **You changed `RodApp/.env`:** restart the app with `npx expo start -c`.
 
 ### Running the Tests
