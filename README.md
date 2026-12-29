@@ -1,57 +1,90 @@
-# RoD (Rettskriving og Dialog AI Project 2025)
+# RoD
 
-This repository contains **RoD**, a Human-Centered AI platform designed to bridge the gap between passive media consumption and active conversation practice for Norwegian learners.
+RoD (*Rettskriving og Dialog*, "spelling and dialogue") is an app for practising Norwegian by chatting with an AI. It never interrupts you to correct a mistake. A second AI checks your messages in the background, and you look at the corrections when you want to.
 
-The project features a Client-Server architecture (React Native + Python FastAPI) and introduces novel architectural patterns like **"Oracle Prompting"** for context-aware grammar correction and a **Cache-Aside Media Hub** for real-time news integration.
+RoD is for adults who recently moved to Norway. The goal is to help them get from everyday chatting to B1, the level where you manage most everyday situations.
 
-**➡️ Current Status: Beta v0.7 (Feature Complete)**
-
----
-
-<div align="center">
-
-<h3>RoD in Action</h3>
-Disclaimer: Some of the Gifs take a while to load
-
-| **1. Opening Screen & Navigation** | **2. Adaptive Chat & Feedback** |
-|:---:|:---:|
-| <img src="https://i.ibb.co/DFHhkdH/general-demo.gif" width="250"> | <img src="https://i.ibb.co/d02th7yy/chat-demo.gif" width="250">  |
-| **3. The Media Hub** | **4. Gamification (Wordle)** |
-| <img src="https://i.ibb.co/WW98GvQ2/media-demo.gif" width="250">  | <img src="https://i.ibb.co/gFbRV0X5/games-demo.gif" width="250">  |
-
-</div>
+**Status:** in development. There is no public version yet, so you run RoD on your own computer and phone.
 
 ---
 
-## Key Features & Modules
+## What You Can Do Today
 
-RoD is built as an integrated ecosystem, not just a chatbot. Key modules include:
+* **Chat with RoD** by typing or by voice. If you speak, RoD answers out loud.
+* **Choose your level.** At A1, RoD writes simple Norwegian with an English translation. At A2, it writes simple Norwegian only. From B1, it talks like a Norwegian friend, slang included.
+* **See your corrections.** Tap the lightbulb to see what you wrote, a better version and a short explanation in English.
+* **Read the news.** RoD shows the latest articles from NRK, with an estimated reading level. Tap "Diskuter" to talk about one with RoD.
+* **Play Ordle,** a Norwegian word game: guess a five-letter word in six tries.
+* **Keep a streak** by chatting or winning a word game every day.
+* **Go back to earlier chats** from the menu.
 
-* **Adaptive Chatbot (A1-C1):** The AI persona changes dynamically based on the user's proficiency. For A1 users, it acts as a translator/guide; for B1+, it acts as a native immersion partner.
-* **Asynchronous Feedback ("Shadow Tutor"):** A non-intrusive feedback system that runs in the background. It uses our custom **"Oracle Logic"** to reverse-engineer user intent from the AI's response, providing highly accurate corrections without interrupting conversation flow.
-* **Real-Time Media Hub:** Fetches live news from NRK via RSS. The backend classifies article difficulty (A2-C1) using GPT-6 Luna and caches results in SQLite for 0ms load times.
-* **Context Injection:** Clicking "Discuss" on an article injects a system-level context note into the Chatbot, grounding the conversation in the specific news topic.
-* **Gamification:** A Norwegian implementation of Wordle ("Ordle") with local dictionary validation, connected to a daily streak counter via event emitters.
-* **Frictionless Identity:** Uses persistent device UUIDs (`SecureStore`) to maintain user history and levels without requiring a login screen. (Only for prototype build)
+### What's missing
+
+* Only Android has been tested, not iPhone.
+* The level test, video, music and books are only placeholders.
+* The reading levels on news articles are rough. RoD judges them from the title and summary, not the whole article.
+* The very first time you open the app, there is no news. RoD fetches it in the background, so open the app again after a minute.
+* You can't delete a chat in the app yet.
+
+Known bugs are listed in the [issues](https://github.com/Project-RoD/Project-RoD/issues).
 
 ---
 
-## How it Works & Tech Stack
+## How the Corrections Work
 
-The application uses a separated Client-Server architecture to handle heavy logic on the backend and UI responsiveness on the frontend.
+Short sentences from learners are often unclear. Take "Hvorfor går med du?". Did they mean *why are you coming along* or *who are you going with*? A grammar checker that only sees that sentence has to guess.
 
-### 1. The "Oracle" Logic (Grammar)
-Standard grammar checkers fail on short, ambiguous sentences (e.g., "Hvorfor går med du?"). RoD sends the *Chatbot's Answer* back to the Feedback Agent as context. The Agent uses the answer to deduce what the user *meant* to ask, solving the ambiguity problem.
+RoD's checker also sees the conversation, including RoD's answer. If RoD answered "Jeg gikk dit med broren min" (I went there with my brother), the learner probably asked *who*. We call this **the Oracle**: the answer shows what the question meant.
 
-### 2. Cache-Aside Architecture (Media)
-To prevent API latency, the Media Hub never fetches live data on the read path. It serves cached articles from the SQLite database instantly. A background worker silently refreshes the RSS feed and classifies new articles with AI, updating the cache asynchronously.
+```mermaid
+flowchart LR
+    You([You]) -->|message| Chat[Chat AI]
+    Chat -->|reply, right away| You
+    You -->|message| Check[Grammar AI]
+    Chat -->|reply, as a clue| Check
+    Check -->|corrections, when you ask| You
+```
 
-### 3. Tech Stack
-* **Frontend:** `React Native (Expo)`, `TypeScript`, `Expo Router`
-* **Backend:** `Python`, `FastAPI`, `Uvicorn`
-* **Database:** `SQLite` (Relational persistence for Users, History, Media)
-* **AI APIs:** `OpenAI` (GPT-6.2 Sol, GPT-6 Luna, Whisper), `ElevenLabs` (TTS)
-* **Tools:** `BeautifulSoup4` (Scraping), `FFMPEG` (Audio conversion)
+The check runs after the reply is sent, so you don't wait for it. The weak spot is that if RoD misunderstands you, the correction can be wrong too. We haven't measured yet how much the Oracle helps. That test is planned.
+
+---
+
+## Where RoD Is Going
+
+| Milestone | What it adds |
+|---|---|
+| **v0.8 Solid base** | Easy setup, automatic tests, one user ID per device |
+| **v0.9 Everything works** | Known bugs fixed, unfinished parts hidden |
+| **v0.10 Polished** | One consistent design, and a sign when you have a new correction |
+| **v0.11 B1 speaking** | Quests: practise a real situation with RoD, such as asking for help in a shop. Then a B1 speaking check |
+| **v0.12 Safe for users** | Secure accounts, cost limits, and control over your own data |
+| **v1.0 Online** | The first version for real users |
+
+Follow the progress under [milestones](https://github.com/Project-RoD/Project-RoD/milestones). Plans can change.
+
+---
+
+## How It's Built
+
+The app on your phone talks to a backend on your computer. The backend stores the data and calls the AI services.
+
+| Part | Built with |
+|---|---|
+| App (`RodApp/`) | React Native, Expo, TypeScript |
+| Backend (`rod_backend/`) | Python, FastAPI, SQLite |
+| Chat replies | OpenAI GPT-6.2 Sol |
+| Corrections and news levels | OpenAI GPT-6 Luna |
+| Speech to text | OpenAI Whisper |
+| RoD's voice | ElevenLabs |
+| News | NRK's RSS feed |
+
+### Where your data goes
+
+* Your chats are stored in `rod_backend/rod.db` on the computer that runs the backend. They are not encrypted.
+* Your messages and voice recordings are sent to OpenAI. When you use voice, RoD's reply is sent to ElevenLabs.
+* There is no login. The app creates a random user ID and keeps it on your device.
+
+**Don't put the backend on the internet yet.** Without a login, other people could read your chats and spend your AI credits. Secure accounts come in v0.12.
 
 ---
 
@@ -142,7 +175,7 @@ The tests use a fake AI and a temporary database, so they are free, need no API 
 
 ## Contributors
 
-This project was developed as a final exam delivery for **KIUA1008 (Human-Centred Design Principles for AI Systems)** at INN University.
+RoD started in 2025 as an exam project for **KIUA1008 (Human-Centred Design Principles for AI Systems)** at INN University. Development started again in December 2026.
 
 * [Engebret Smidesang](https://www.linkedin.com/in/engebret-haugum-smidesang-8b2006370/)
 * [Fredrik Rogneslien](https://www.linkedin.com/in/fredrik-rogneslien-976067180/)
