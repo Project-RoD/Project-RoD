@@ -104,6 +104,15 @@ You need **Two Terminals** to run this project (one for Backend, one for Fronten
     npx expo start -c
     ```
 
+### Running the Tests
+
+From `rod_backend/`:
+```bash
+pip install -r ../requirements-dev.txt
+python -m pytest
+```
+The tests use a fake AI and a temporary database, so they are free, need no API keys and never touch your own data. "1 xfailed" is a known bug that has its own issue.
+
 ---
 
 ## Contributors

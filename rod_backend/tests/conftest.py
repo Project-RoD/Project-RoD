@@ -1,0 +1,111 @@
+"""
+Shared setup for all tests. Every test gets a fake AI and its own empty
+database, so tests cost nothing and never touch rod.db.
+"""
+import json
+import os
+from datetime import datetime
+from types import SimpleNamespace
+
+import pytest
+
+# Set before the app is imported, so it never uses the real keys from .env
+os.environ["OPENAI_API_KEY"] = "fake-key-for-tests"
+os.environ["ELEVENLABS_API_KEY"] = "fake-key-for-tests"
+
+from fastapi.testclient import TestClient
+
+import main
+import src.services.db_service as db
+import src.services.grammar_check_service as grammar_check_service
+import src.services.textgen_service as textgen_service
+
+
+class FakeAI:
+    """Stands in for OpenAI: gives a fixed answer and remembers what it was sent."""
+
+    def __init__(self, answer: str):
+        self.answer = answer
+        self.is_down = False
+        self.requests = []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    async def _create(self, model, messages, **options):
+        self.requests.append(messages)
+        if self.is_down:
+            raise ConnectionError("The fake AI is down")
+        message = SimpleNamespace(content=self.answer)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+class App:
+    """Does what the phone app does: sends the same requests to the backend."""
+
+    def __init__(self, client: TestClient):
+        self.client = client
+
+    def _ok(self, response):
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def chat(self, message, conversation_id=None, new_chat=False, article=None, user="kari"):
+        return self._ok(self.client.post("/chat", json={
+            "user_id": user,
+            "message": message,
+            "conversation_id": conversation_id,
+            "force_new": new_chat,
+            "context_data": article,
+        }))
+
+    def messages(self, conversation_id):
+        return self._ok(self.client.get(f"/chat/{conversation_id}"))["messages"]
+
+    def corrections(self, conversation_id):
+        return self._ok(self.client.get(f"/feedback/{conversation_id}"))["feedback"]
+
+    def choose_level(self, level, user="kari"):
+        self._ok(self.client.post("/user/level", json={"user_id": user, "level": level}))
+
+    def win_word_game(self, user="kari"):
+        self._ok(self.client.post("/user/activity", json={"user_id": user, "level": "game"}))
+
+    def streak(self, user="kari"):
+        return self._ok(self.client.get(f"/user/streak/{user}"))["streak"]
+
+
+@pytest.fixture(autouse=True)
+def rod(monkeypatch):
+    """The AI that writes RoD's replies."""
+    fake = FakeAI("Hei! Hvordan går det?")
+    monkeypatch.setattr(textgen_service, "client", fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def checker(monkeypatch):
+    """The AI that checks grammar. Finds no mistakes unless a test says so."""
+    fake = FakeAI(json.dumps({"has_error": False, "correction": "", "explanation": ""}))
+    monkeypatch.setattr(grammar_check_service, "client", fake)
+    return fake
+
+
+@pytest.fixture
+def app(monkeypatch, tmp_path):
+    """The backend, running on an empty temporary database."""
+    monkeypatch.setattr(db, "DB_FILE", tmp_path / "test.db")
+    with TestClient(main.app) as client:
+        yield App(client)
+
+
+@pytest.fixture
+def set_date(monkeypatch):
+    """Lets a test pretend that today is another date."""
+    def set_to(date: str):
+        class PretendDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls.fromisoformat(f"{date}T12:00:00")
+
+        monkeypatch.setattr(db, "datetime", PretendDatetime)
+
+    return set_to
