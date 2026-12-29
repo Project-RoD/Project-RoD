@@ -1,4 +1,5 @@
-export const API_BASE_URL = 'http://172.16.234.107:8000';
+// Set in RodApp/.env. Empty if it's missing, and then the app shows how to fix it.
+export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
 
 export const ENDPOINTS = {
   CHAT: `${API_BASE_URL}/chat`,

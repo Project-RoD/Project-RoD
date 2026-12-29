@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
-import { Image, TouchableOpacity, StyleSheet } from 'react-native';
+import { Image, Text, TouchableOpacity, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { API_BASE_URL } from '../constants/config';
 
 function ProfileIcon() {
   const router = useRouter();
@@ -14,7 +15,21 @@ function ProfileIcon() {
   );
 }
 
+function MissingServerAddress() {
+  return (
+    <View style={styles.missing}>
+      <Text style={styles.missingTitle}>Server address is missing</Text>
+      <Text style={styles.missingText}>
+        Copy .env.example to .env in the RodApp folder, fill in EXPO_PUBLIC_API_URL,
+        and restart with: npx expo start -c
+      </Text>
+    </View>
+  );
+}
+
 export default function RootLayout() {
+  if (!API_BASE_URL) return <MissingServerAddress />;
+
   return (
     <>
       <StatusBar style="dark" />
@@ -62,6 +77,9 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  missing: { flex: 1, justifyContent: 'center', padding: 30, backgroundColor: 'white' },
+  missingTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 10 },
+  missingText: { fontSize: 16, lineHeight: 24 },
   profileIcon: {
     width: 30,
     height: 30,
