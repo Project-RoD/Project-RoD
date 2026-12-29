@@ -8,7 +8,7 @@ React Native/Expo app in `RodApp/`, Python/FastAPI + SQLite backend in `rod_back
 - Tick off a task in the plan when its pull request is merged. Ask before changing goals, order or dates.
 - One issue, one branch, one small pull request. Delete the branch, on GitHub and locally, once it is merged.
 - Give every new issue and pull request a label, a milestone and Frogekko as assignee.
-- New features and bug fixes come with a test that fails without the change. `RodApp/` has no test tool yet, so check app changes by hand and say what was checked.
+- New features and bug fixes come with a test that fails without the change. Screens have no tests, so check those by hand and say what was checked.
 - Never commit straight to `main`.
 - Ask before pushing, merging or adding a new library.
 - Show the owner that a change works before calling it done.
@@ -39,13 +39,14 @@ GitHub runs these on every pull request (`.github/workflows/checks.yml`). Run th
 From `RodApp/`:
 - `npx tsc --noEmit` checks types. Should print nothing.
 - `npm run lint` should show no errors. The warnings are known: don't add more.
+- `npm test` runs the app's tests.
 - `npx expo export --platform android --output-dir dist` checks that the app builds.
 
 From `rod_backend/`:
 - `.venv\Scripts\python -m pip install -r ..\requirements-dev.txt` installs the test tool (once).
 - `.venv\Scripts\python -m pytest` runs the backend tests. Free: fake AI, temporary database.
 
-Tests are in `rod_backend/tests/`, with Given / When / Then in plain English above each one.
+Tests are in `rod_backend/tests/` and `RodApp/tests/`, with Given / When / Then in plain English above each one.
 A known bug gets an issue and a test marked `xfail` that links to it. Fixing the bug makes that test fail until the mark is removed.
 The tests don't cover the app's screens, voice, news or the real AI services. Check those by hand.
 
