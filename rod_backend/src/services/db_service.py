@@ -194,6 +194,13 @@ def start_new_conversation(user_id: str, context_data: Optional[dict] = None) ->
     conn.close()
     return conversation_id or 0
 
+def owns_conversation(user_id: str, conversation_id: int) -> bool:
+    conn = get_connection()
+    cursor = conn.cursor()
+    row = cursor.execute("SELECT 1 FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)).fetchone()
+    conn.close()
+    return row is not None
+
 def get_latest_conversation_id(user_id: str) -> Optional[int]:
     conn = get_connection()
     cursor = conn.cursor()

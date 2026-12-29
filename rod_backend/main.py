@@ -33,6 +33,7 @@ class SynthesisRequest(BaseModel):
     text: str
 
 class TitleUpdate(BaseModel):
+    user_id: str
     title: str
 
 
@@ -49,6 +50,12 @@ AUDIO_DIR = Path.cwd() / "src" / "assets" / "audio"
 # Create if it doesn't exist
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/audio", StaticFiles(directory=AUDIO_DIR), name="audio")
+
+
+def require_owner(user_id: str, conversation_id: int):
+    """Someone else's conversation gives the same answer as one that doesn't exist."""
+    if not db.owns_conversation(user_id, conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found")
 
 
 # ENDPOINTS
@@ -71,8 +78,9 @@ async def update_level(data: LevelUpdate):
     return {"status": "success", "level": data.level}
 
 @app.get("/feedback/{conversation_id}")
-async def get_conversation_feedback(conversation_id: int):
+async def get_conversation_feedback(conversation_id: int, user_id: str):
     """Returns a list of grammar corrections for a specific chat."""
+    require_owner(user_id, conversation_id)
     return {"feedback": db.get_feedback_for_conversation(conversation_id)}
 
 async def run_grammar_check(msg_id: int, history: List[Dict], user_text: str, ai_response: str, level: str):
@@ -101,6 +109,10 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
     """
     user_id = request.user_id
     text_input = request.message.strip()
+
+    # Before anything is saved or paid for
+    if request.conversation_id is not None:
+        require_owner(user_id, request.conversation_id)
 
     # 1. Ensure User Exists
     db.create_user_if_not_exists(user_id)
@@ -208,14 +220,16 @@ async def handle_synthesis(request: SynthesisRequest, req: Request):
         raise HTTPException(status_code=500, detail="Failed to generate audio")
     
 @app.get("/chat/{conversation_id}")
-async def get_conversation_messages(conversation_id: int):
+async def get_conversation_messages(conversation_id: int, user_id: str):
     """Loads the actual messages for a specific thread."""
+    require_owner(user_id, conversation_id)
     history = db.get_chat_history(conversation_id)
     return {"messages": history}
 
 @app.patch("/conversations/{conversation_id}")
 async def update_title(conversation_id: int, update: TitleUpdate):
     """Renames a conversation."""
+    require_owner(update.user_id, conversation_id)
     db.update_conversation_title(conversation_id, update.title)
     return {"status": "success"}
 

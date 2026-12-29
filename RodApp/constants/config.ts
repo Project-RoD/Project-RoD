@@ -8,6 +8,7 @@ export const ENDPOINTS = {
   HISTORY: `${API_BASE_URL}/history`,
   CONVERSATIONS: `${API_BASE_URL}/conversations`,
   GET_CHAT: `${API_BASE_URL}/chat`,
+  FEEDBACK: `${API_BASE_URL}/feedback`,
   USER_LEVEL: `${API_BASE_URL}/user/level`,
   USER_STREAK: `${API_BASE_URL}/user/streak`,
   USER_ACTIVITY: `${API_BASE_URL}/user/activity`,

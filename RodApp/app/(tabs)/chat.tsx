@@ -105,11 +105,15 @@ export default function ChatScreen() {
     const isShown = () => shownKey.current === target.key;
     setHistoryStatus('loading');
     try {
-      const res = await fetch(`${ENDPOINTS.GET_CHAT}/${target.conversationId}`);
+      const { id: userId } = await getOrCreateUserId();
+      const res = await fetch(`${ENDPOINTS.GET_CHAT}/${target.conversationId}?user_id=${userId}`);
+      if (res.status === 404) { // It no longer exists
+        if (isShown()) startAndShowNewChat();
+        return;
+      }
       if (!res.ok) throw new Error('Backend Error');
       const data = await res.json();
       if (!isShown()) return;
-      if (data.messages.length === 0) return startAndShowNewChat(); // It no longer exists
       setMessages(data.messages);
       setHistoryStatus('ready');
     } catch (e) {
@@ -142,8 +146,9 @@ export default function ChatScreen() {
 
     setLoadingFeedback(true);
     try {
-      const baseUrl = ENDPOINTS.CHAT.replace('/chat', ''); 
-      const res = await fetch(`${baseUrl}/feedback/${chat.conversationId}`);
+      const { id: userId } = await getOrCreateUserId();
+      const res = await fetch(`${ENDPOINTS.FEEDBACK}/${chat.conversationId}?user_id=${userId}`);
+      if (!res.ok) throw new Error('Backend Error');
       const data = await res.json();
       setFeedbackList(data.feedback || []);
     } catch (e) {

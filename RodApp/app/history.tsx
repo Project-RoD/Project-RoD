@@ -69,11 +69,12 @@ export default function HistoryScreen() {
   const saveTitle = async () => {
     if (!selectedId) return;
     try {
-        await fetch(`${ENDPOINTS.CONVERSATIONS}/${selectedId}`, {
+        const response = await fetch(`${ENDPOINTS.CONVERSATIONS}/${selectedId}`, {
             method: 'PATCH',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ title: editText })
+            body: JSON.stringify({ user_id: userId, title: editText })
         });
+        if (!response.ok) throw new Error('Backend Error');
         setModalVisible(false);
         loadHistory(); // Refresh list
     } catch (e) {
