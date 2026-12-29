@@ -35,6 +35,9 @@ class SynthesisRequest(BaseModel):
 class TitleUpdate(BaseModel):
     title: str
 
+# Shown when the AI fails. It isn't something RoD said, so it is never saved.
+NO_REPLY_MESSAGE = "Beklager, jeg har problemer med å koble til akkurat nå. Prøv igjen litt senere."
+
 
 # LIFECYCLE
 @app.on_event("startup")
@@ -148,7 +151,15 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
     # 5. Generate Response
     user_level = db.get_user_level(user_id)
     print(f"Generating response for level: {user_level}")
-    response_text = await get_rod_response(history_dicts, level=user_level) or "Beklager, jeg forsto ikke det."
+    response_text = await get_rod_response(history_dicts, level=user_level)
+
+    # Without a reply, the grammar check has no clue to what the user meant, so skip it
+    if not response_text:
+        return {
+            "role": "assistant",
+            "content": NO_REPLY_MESSAGE,
+            "conversation_id": conversation_id
+        }
 
     # 6. Save AI Response
     db.add_message(conversation_id, "assistant", response_text)

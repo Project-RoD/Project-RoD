@@ -1,7 +1,5 @@
 import json
 
-import pytest
-
 MISTAKE = json.dumps({
     "has_error": True,
     "correction": "Jeg går til butikken",
@@ -79,10 +77,6 @@ def test_corrections_stay_in_their_own_conversation(app, checker):
 # Given OpenAI doesn't answer
 # When the user sends a message
 # Then no correction is made from the error message
-@pytest.mark.xfail(
-    raises=AssertionError,
-    reason="Known bug, see https://github.com/Project-RoD/Project-RoD/issues/19",
-)
 def test_no_correction_is_made_from_the_error_message(app, rod, checker):
     rod.is_down = True
     checker.answer = MISTAKE

@@ -79,6 +79,7 @@ async def get_rod_response(conversation_history, level: str = 'A1'):
     Takes a conversation history and returns Rod's response.
     This function is asynchronous to avoid freezing the app's UI.
     Generates response based on history and proficiency level.
+    Returns None if the AI fails or has nothing to say.
     """
     system_instruction = get_system_prompt(level)
     
@@ -92,4 +93,4 @@ async def get_rod_response(conversation_history, level: str = 'A1'):
         return response.choices[0].message.content
     except Exception as e:
         print(f"Error getting response from Rod: {e}")
-        return "Beklager, jeg har problemer med å koble til akkurat nå."
+        return None
