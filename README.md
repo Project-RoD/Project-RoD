@@ -51,7 +51,7 @@ The check runs after the reply is sent, so you don't wait for it. The weak spot 
 
 ## Where RoD Is Going
 
-None of this is in the app yet. It's what we're building towards.
+Most of this isn't in the app yet. It's what we're building towards.
 
 **Practise real life.** Quests are everyday situations, such as buying something on Finn or chatting with a neighbour. RoD plays the other person, and something unexpected always happens. If you do it for real afterwards, tell RoD in Norwegian how it went.
 
