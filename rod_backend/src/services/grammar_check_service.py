@@ -85,7 +85,7 @@ async def analyze_grammar(history: list, current_user_text: str, current_ai_resp
 
     try:
         response = await client.chat.completions.create(
-            model="gpt-5-nano",
+            model="gpt-6-luna",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": full_prompt}

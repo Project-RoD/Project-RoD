@@ -29,7 +29,7 @@ RoD is built as an integrated ecosystem, not just a chatbot. Key modules include
 
 * **Adaptive Chatbot (A1-C1):** The AI persona changes dynamically based on the user's proficiency. For A1 users, it acts as a translator/guide; for B1+, it acts as a native immersion partner.
 * **Asynchronous Feedback ("Shadow Tutor"):** A non-intrusive feedback system that runs in the background. It uses our custom **"Oracle Logic"** to reverse-engineer user intent from the AI's response, providing highly accurate corrections without interrupting conversation flow.
-* **Real-Time Media Hub:** Fetches live news from NRK via RSS. The backend classifies article difficulty (A2-C1) using GPT-5-mini and caches results in SQLite for 0ms load times.
+* **Real-Time Media Hub:** Fetches live news from NRK via RSS. The backend classifies article difficulty (A2-C1) using GPT-6 Luna and caches results in SQLite for 0ms load times.
 * **Context Injection:** Clicking "Discuss" on an article injects a system-level context note into the Chatbot, grounding the conversation in the specific news topic.
 * **Gamification:** A Norwegian implementation of Wordle ("Ordle") with local dictionary validation, connected to a daily streak counter via event emitters.
 * **Frictionless Identity:** Uses persistent device UUIDs (`SecureStore`) to maintain user history and levels without requiring a login screen. (Only for prototype build)
@@ -50,7 +50,7 @@ To prevent API latency, the Media Hub never fetches live data on the read path. 
 * **Frontend:** `React Native (Expo)`, `TypeScript`, `Expo Router`
 * **Backend:** `Python`, `FastAPI`, `Uvicorn`
 * **Database:** `SQLite` (Relational persistence for Users, History, Media)
-* **AI APIs:** `OpenAI` (GPT-5, GPT-5-mini, GPT-5-nano, Whisper), `ElevenLabs` (TTS)
+* **AI APIs:** `OpenAI` (GPT-6.2 Sol, GPT-6 Luna, Whisper), `ElevenLabs` (TTS)
 * **Tools:** `BeautifulSoup4` (Scraping), `FFMPEG` (Audio conversion)
 
 ---

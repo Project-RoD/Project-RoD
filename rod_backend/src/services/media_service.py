@@ -22,7 +22,7 @@ CACHE_DURATION = 3600  # 1 hour
 
 async def determine_difficulty(title: str, summary: str) -> str:
     """
-    Uses GPT-5-mini to guess the reading level.
+    Uses a small model to guess the reading level.
     """
     try:
         # PROMPT
@@ -41,7 +41,7 @@ async def determine_difficulty(title: str, summary: str) -> str:
         """
         
         response = await client.chat.completions.create(
-            model="gpt-5-mini",
+            model="gpt-6-luna",
             messages=[{"role": "system", "content": "You are a linguistics expert."}, 
                       {"role": "user", "content": prompt}]
         )
