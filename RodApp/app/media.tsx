@@ -16,13 +16,10 @@ interface Article {
   level: string;
 }
 
-const CATEGORIES = ["Nyheter", "Video", "Musikk", "Bøker"];
-
 export default function MediaScreen() {
   const router = useRouter();
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("Nyheter");
   
   // FILTER STATE
   const [filterLevel, setFilterLevel] = useState<string | null>(null);
@@ -103,21 +100,9 @@ export default function MediaScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.tabs}>
-        {CATEGORIES.map((cat) => (
-            <TouchableOpacity 
-                key={cat} 
-                style={[styles.tabItem, activeTab === cat && styles.tabActive]}
-                onPress={() => setActiveTab(cat)}
-            >
-                <Text style={[styles.tabText, activeTab === cat && styles.tabTextActive]}>{cat}</Text>
-            </TouchableOpacity>
-        ))}
-      </View>
-
       {loading ? (
           <ActivityIndicator size="large" color="#007AFF" style={{marginTop: 50}} />
-      ) : activeTab === "Nyheter" ? (
+      ) : (
           <FlatList
             data={filteredArticles}
             renderItem={renderItem}
@@ -144,10 +129,6 @@ export default function MediaScreen() {
                 </View>
             }
           />
-      ) : (
-          <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>Kommer Snart / Coming Soon</Text>
-          </View>
       )}
     </SafeAreaView>
   );
@@ -158,11 +139,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: 'white' },
   headerTitle: { fontSize: 24, fontWeight: 'bold' },
   closeText: { color: '#007AFF', fontSize: 16, fontWeight: '600' },
-  tabs: { flexDirection: 'row', padding: 15, gap: 10 },
-  tabItem: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, backgroundColor: '#E5E5EA' },
-  tabActive: { backgroundColor: '#007AFF' },
-  tabText: { color: '#666', fontWeight: '600' },
-  tabTextActive: { color: 'white' },
   card: { backgroundColor: 'white', borderRadius: 16, marginBottom: 20, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 },
   cardImage: { width: '100%', height: 180 },
   cardContent: { padding: 15 },
@@ -179,8 +155,6 @@ const styles = StyleSheet.create({
   discussBtn: { backgroundColor: '#007AFF' },
   discussText: { color: 'white', fontWeight: 'bold', marginLeft: 5 },
   btnIcon: { width: 16, height: 16, tintColor: 'white' },
-  emptyState: { alignItems: 'center', marginTop: 50 },
-  emptyText: { color: '#888', fontSize: 16 },
   // Filter Styles
   filterRow: { flexDirection: 'row', marginBottom: 15, gap: 10 },
   filterBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 15, backgroundColor: 'white', borderWidth: 1, borderColor: '#DDD' },
