@@ -1,20 +1,22 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import React, { useState, useRef, useLayoutEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TextInput, FlatList, KeyboardAvoidingView,
-  Platform, ActivityIndicator, TouchableOpacity, Alert, Image, Modal, ScrollView
+  Platform, ActivityIndicator, TouchableOpacity, Alert, AppState, Image, Modal, ScrollView
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
   useAudioPlayer, useAudioRecorder
 } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { StatusBar } from 'expo-status-bar';
-import { useLocalSearchParams, useNavigation, useRouter, useFocusEffect } from 'expo-router';
+import { useNavigation, useRouter, useFocusEffect } from 'expo-router';
 import { DeviceEventEmitter } from 'react-native';
 
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
+import { chatWasUsed, CurrentChat, getCurrentChat, startNewChat } from '../../utils/current_chat';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -28,17 +30,15 @@ interface FeedbackItem {
 }
 
 export default function ChatScreen() {
-  const params = useLocalSearchParams();
   const router = useRouter();
   const navigation = useNavigation();
   
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
-  
-  const [hasAutoSent, setHasAutoSent] = useState(false);
+  const [chat, setChat] = useState<CurrentChat | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const shownKey = useRef<string | null>(null); // The chat on the screen right now
 
   const flatListRef = useRef<FlatList>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -53,6 +53,16 @@ export default function ChatScreen() {
   // 1. HEADER INJECTION
   useLayoutEffect(() => {
     navigation.setOptions({
+      headerLeft: () => (
+        <View style={styles.headerLeftContainer}>
+          <TouchableOpacity onPress={() => router.push('/history')} style={styles.headerButton}>
+            <Image source={require('../../assets/icons/menu_icon.png')} style={styles.menuIcon} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={startAndShowNewChat} accessibilityLabel="New chat">
+            <Ionicons name="create-outline" size={28} color="black" />
+          </TouchableOpacity>
+        </View>
+      ),
       headerRight: () => (
         <View style={styles.headerRightContainer}>
           <TouchableOpacity onPress={openFeedback} style={styles.headerButton}>
@@ -70,68 +80,70 @@ export default function ChatScreen() {
         </View>
       ),
     });
-  }, [navigation, activeConversationId]);
+  }, [navigation, chat]);
 
-  // 2. INIT & LOAD
-  useFocusEffect(
-    useCallback(() => {
-      const init = async () => {
-        const userData = await getOrCreateUserId();
-        const idString = typeof userData === 'object' ? userData.id : userData;
-        setUserId(idString);
+  // 2. OPEN THE RIGHT CHAT
+  const showCurrentChat = async () => {
+    const current = await getCurrentChat();
+    if (current.key === shownKey.current) return; // Already on the screen
 
-        if (params.conversationId) {
-          if (params.conversationId === 'new') {
-            setMessages([]);
-            setFeedbackList([]);
-            setActiveConversationId(null);
-            setHasAutoSent(false); // Reset trigger for new chats
-          } else {
-            const convId = parseInt(params.conversationId as string, 10);
-            if (activeConversationId !== convId) {
-                setMessages([]); 
-                setFeedbackList([]);
-                setActiveConversationId(convId);
-                loadConversationHistory(convId);
-            }
-          }
-        }
-      };
-      init();
-    }, [params.conversationId])
-  );
+    shownKey.current = current.key;
+    setChat(current);
+    setMessages([]);
+    setFeedbackList([]);
+    setIsLoading(false);
 
-  // 3. AUTO-SEND TRIGGER
-  useEffect(() => {
-    if (userId && params.mediaContext && params.conversationId === 'new' && !hasAutoSent) {
-      console.log("🚀 Auto-sending media kickstart...");
-      handleSend("Hva handler denne artikkelen om?", 'text');
-      setHasAutoSent(true);
-    }
-  }, [userId, params.mediaContext, params.conversationId, hasAutoSent]);
-
-  const loadConversationHistory = async (id: number) => {
-    setIsLoading(true);
-    try {
-      const res = await fetch(`${ENDPOINTS.GET_CHAT}/${id}`);
-      const data = await res.json();
-      setMessages(data.messages || []);
-    } catch (e) {
-      console.error("Failed to load history", e);
-    } finally {
-      setIsLoading(false);
+    if (current.conversationId !== null) {
+      loadMessages(current);
+    } else {
+      setHistoryStatus('ready');
+      if (current.article) sendMessage(current, "Hva handler denne artikkelen om?", 'text');
     }
   };
+
+  const loadMessages = async (target: CurrentChat) => {
+    const isShown = () => shownKey.current === target.key;
+    setHistoryStatus('loading');
+    try {
+      const res = await fetch(`${ENDPOINTS.GET_CHAT}/${target.conversationId}`);
+      if (!res.ok) throw new Error('Backend Error');
+      const data = await res.json();
+      if (!isShown()) return;
+      if (data.messages.length === 0) return startAndShowNewChat(); // It no longer exists
+      setMessages(data.messages);
+      setHistoryStatus('ready');
+    } catch (e) {
+      console.error("Failed to load history", e);
+      if (isShown()) setHistoryStatus('failed');
+    }
+  };
+
+  const startAndShowNewChat = async () => {
+    await startNewChat();
+    showCurrentChat();
+  };
+
+  // Runs when the user comes to this screen, and when they come back to the app
+  const onOpen = useRef(showCurrentChat);
+  useFocusEffect(
+    useCallback(() => {
+      onOpen.current();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') onOpen.current();
+      });
+      return () => subscription.remove();
+    }, [])
+  );
 
   // 4. FEEDBACK
   const openFeedback = async () => {
     setFeedbackVisible(true);
-    if (!activeConversationId) return;
+    if (!chat?.conversationId) return;
 
     setLoadingFeedback(true);
     try {
       const baseUrl = ENDPOINTS.CHAT.replace('/chat', ''); 
-      const res = await fetch(`${baseUrl}/feedback/${activeConversationId}`);
+      const res = await fetch(`${baseUrl}/feedback/${chat.conversationId}`);
       const data = await res.json();
       setFeedbackList(data.feedback || []);
     } catch (e) {
@@ -188,11 +200,11 @@ export default function ChatScreen() {
       await recorder.stop();
       // Without playsInSilentMode, Android turns it off and RoD is mute on vibrate
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-      if (recorder.uri) transcribeAudio(recorder.uri);
+      if (chat && recorder.uri) transcribeAudio(chat, recorder.uri);
     } catch (err) { console.error(err); }
   };
 
-  const transcribeAudio = async (fileUri: string) => {
+  const transcribeAudio = async (target: CurrentChat, fileUri: string) => {
     setIsLoading(true);
     const formData = new FormData();
     formData.append('audio_file', new File(fileUri) as any);
@@ -200,37 +212,37 @@ export default function ChatScreen() {
       const response = await fetch(ENDPOINTS.TRANSCRIBE, { method: 'POST', body: formData });
       if (!response.ok) throw new Error('STT Failed');
       const result = await response.json();
-      if (result.text) handleSend(result.text, 'speech');
+      if (!result.text) throw new Error('No text');
+      sendMessage(target, result.text, 'speech');
     } catch (error) {
       Alert.alert('Error', 'Could not understand audio.');
-      setIsLoading(false);
+      if (shownKey.current === target.key) setIsLoading(false);
     }
   };
 
-  const handleSend = async (textToSend: string, source: 'text' | 'speech') => {
-    if (textToSend.trim() === '' || !userId) return;
-    const userMessage: Message = { role: 'user', content: textToSend };
-    setMessages((prev) => [...prev, userMessage]);
-    setIsLoading(true);
-    setInputText('');
+  const sendMessage = async (target: CurrentChat, text: string, source: 'text' | 'speech') => {
+    // The user can open another chat while RoD is replying
+    const isShown = () => shownKey.current === target.key;
+
+    if (isShown()) {
+      setMessages((prev) => [...prev, { role: 'user', content: text }]);
+      setIsLoading(true);
+    }
 
     try {
-      const isNewChat = (params.conversationId === 'new' && activeConversationId === null);
-      
-      const payload = {
-        user_id: userId,
-        message: textToSend,
-        conversation_id: activeConversationId,
-        force_new: isNewChat,
-        context_data: (isNewChat && params.mediaContext) 
-            ? JSON.parse(params.mediaContext as string) 
-            : null 
-      };
+      const { id: userId } = await getOrCreateUserId();
+      const isNewChat = target.conversationId === null;
 
       const response = await fetch(ENDPOINTS.CHAT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          user_id: userId,
+          message: text,
+          conversation_id: target.conversationId,
+          force_new: isNewChat,
+          context_data: isNewChat ? target.article : null,
+        }),
       });
 
       if (!response.ok) throw new Error('Backend Error');
@@ -238,19 +250,28 @@ export default function ChatScreen() {
       DeviceEventEmitter.emit('streakUpdate');
 
       const data = await response.json();
+      chatWasUsed(target.key, data.conversation_id);
+      if (!isShown()) return;
 
-      if (data.conversation_id) setActiveConversationId(data.conversation_id);
-
-      const aiMessage: Message = { role: 'assistant', content: data.content };
-      setMessages((prev) => [...prev, aiMessage]);
+      setChat({ ...target, conversationId: data.conversation_id });
+      setMessages((prev) => [...prev, { role: 'assistant', content: data.content }]);
 
       if (source === 'speech') playResponseAudio(data.content);
 
     } catch (error) {
-      setMessages((prev) => [...prev, { role: 'assistant', content: "Connection failed." }]);
+      console.error("Failed to send", error);
+      if (isShown()) setMessages((prev) => [...prev, { role: 'assistant', content: "Connection failed." }]);
     } finally {
-      setIsLoading(false);
+      if (isShown()) setIsLoading(false);
     }
+  };
+
+  const canSend = chat !== null && historyStatus === 'ready' && !isLoading;
+
+  const handleSend = () => {
+    if (!canSend || inputText.trim() === '') return;
+    setInputText('');
+    sendMessage(chat, inputText, 'text');
   };
 
   return (
@@ -272,6 +293,23 @@ export default function ChatScreen() {
               <Text style={item.role === 'user' ? styles.userText : styles.aiText}>{item.content}</Text>
             </View>
           )}
+          ListEmptyComponent={
+            historyStatus === 'loading' ? (
+              <ActivityIndicator size="large" color="#007AFF" style={styles.emptyChat} />
+            ) : historyStatus === 'failed' ? (
+              <View style={styles.emptyChat}>
+                <Text style={styles.emptyChatText}>Couldn&apos;t load your messages.</Text>
+                <TouchableOpacity onPress={() => chat && loadMessages(chat)}>
+                  <Text style={styles.closeText}>Try again</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.emptyChat}>
+                <Text style={styles.emptyChatTitle}>New chat</Text>
+                <Text style={styles.emptyChatText}>Say hei to RoD! Your earlier chats are in the menu.</Text>
+              </View>
+            )
+          }
           keyExtractor={(_, index) => index.toString()}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
         />
@@ -289,12 +327,12 @@ export default function ChatScreen() {
             value={inputText}
             onChangeText={setInputText}
             placeholder="Message..."
-            onSubmitEditing={() => handleSend(inputText, 'text')}
+            onSubmitEditing={handleSend}
           />
-          <TouchableOpacity style={styles.iconButton} onPress={() => handleSend(inputText, 'text')}>
+          <TouchableOpacity style={[styles.iconButton, !canSend && styles.disabled]} onPress={handleSend} disabled={!canSend}>
             <Image source={require('../../assets/icons/send_icon.png')} style={styles.icon} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconButton} onPressIn={startRecording} onPressOut={stopRecording}>
+          <TouchableOpacity style={[styles.iconButton, !canSend && styles.disabled]} onPressIn={startRecording} onPressOut={stopRecording} disabled={!canSend}>
             <Image source={require('../../assets/icons/mic_icon.png')} style={[styles.icon, isRecording && styles.iconRecording]} />
           </TouchableOpacity>
         </View>
@@ -343,12 +381,17 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: 'white' },
   container: { flex: 1 },
+  headerLeftContainer: { flexDirection: 'row', alignItems: 'center', marginLeft: 15 },
+  menuIcon: { width: 28, height: 28, tintColor: 'black' },
   headerRightContainer: { flexDirection: 'row', alignItems: 'center', marginRight: 15 },
   headerButton: { marginRight: 15 },
   headerIconOriginal: { width: 28, height: 28 }, 
   profileIcon: { width: 30, height: 30, tintColor: 'black' },
   chatLog: { flex: 1 },
   chatLogContent: { padding: 10, paddingBottom: 20 },
+  emptyChat: { marginTop: 60, alignItems: 'center', paddingHorizontal: 30 },
+  emptyChatTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 6 },
+  emptyChatText: { fontSize: 16, color: '#666', textAlign: 'center', marginBottom: 12 },
   bubble: { padding: 12, borderRadius: 18, marginBottom: 10, maxWidth: '80%' },
   userBubble: { backgroundColor: '#007AFF', alignSelf: 'flex-end', borderBottomRightRadius: 2 },
   aiBubble: { backgroundColor: '#F2F2F7', alignSelf: 'flex-start', borderBottomLeftRadius: 2 },
@@ -360,6 +403,7 @@ const styles = StyleSheet.create({
   textInput: { flex: 1, height: 40, backgroundColor: '#F2F2F7', borderRadius: 20, paddingHorizontal: 15 },
   iconButton: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', marginLeft: 5 },
   icon: { width: 24, height: 24, tintColor: '#007AFF' },
+  disabled: { opacity: 0.3 },
   iconRecording: { tintColor: 'red' },
   modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.3)' },
   modalContent: { height: '60%', backgroundColor: 'white', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },

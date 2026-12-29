@@ -51,20 +51,6 @@ function StreakCounter() {
   );
 }
 
-function MenuButton() {
-  const router = useRouter();
-  return (
-    <View style={styles.headerLeftContainer}>
-      <TouchableOpacity onPress={() => router.push('/history')}>
-        <Image
-          source={require('../../assets/icons/menu_icon.png')}
-          style={[styles.headerIcon, { tintColor: 'black' }]}
-        />
-      </TouchableOpacity>
-    </View>
-  );
-}
-
 function ProfileIcon() {
   const router = useRouter();
   return (
@@ -113,8 +99,7 @@ export default function TabLayout() {
         name="chat"
         options={{
           title: 'RoD Chat',
-          headerLeft: () => <MenuButton />,
-          headerRight: () => <ProfileIcon />,
+          // chat.tsx adds the buttons in the header
 
           // Centering Layout
           headerLeftContainerStyle: {
