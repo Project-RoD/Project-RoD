@@ -7,6 +7,7 @@ React Native/Expo app in `RodApp/`, Python/FastAPI + SQLite backend in `rod_back
 - If `docs/PLAN.md` exists, read it at the start of every session. It is a private local file: never commit it.
 - Tick off a task in the plan when its pull request is merged. Ask before changing goals, order or dates.
 - One issue, one branch, one small pull request. Delete the branch, on GitHub and locally, once it is merged.
+- Give every new issue and pull request a label, a milestone and Frogekko as assignee.
 - New features and bug fixes come with a test that fails without the change. `RodApp/` has no test tool yet, so check app changes by hand and say what was checked.
 - Never commit straight to `main`.
 - Ask before pushing, merging or adding a new library.
@@ -33,9 +34,11 @@ npx expo start -c
 - Needs `RodApp/.env` (copy `.env.example`) with this computer's local IPv4 address. Restart with `-c` after changing it.
 
 ## Check
+GitHub runs these on every pull request (`.github/workflows/checks.yml`). Run them locally first.
+
 From `RodApp/`:
 - `npx tsc --noEmit` checks types. Should print nothing.
-- `npm run lint` has 2 known errors in `chat.tsx`. Don't add more.
+- `npm run lint` should show no errors. The warnings are known: don't add more.
 - `npx expo export --platform android --output-dir dist` checks that the app builds.
 
 From `rod_backend/`:

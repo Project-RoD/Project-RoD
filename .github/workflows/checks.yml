@@ -1,0 +1,60 @@
+# Runs on every pull request, and again on main after a merge.
+# Needs no API keys: the backend tests use a fake AI.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The checks only need to read the code
+permissions:
+  contents: read
+
+# A new push to the same pull request stops the older run
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: rod_backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install packages
+        run: python -m pip install -r ../requirements-dev.txt
+      - name: Run the tests
+        run: python -m pytest
+
+  app:
+    name: App checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: RodApp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: RodApp/package-lock.json
+      - name: Install packages
+        run: npm ci
+      - name: Check types
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Build the Android app
+        run: npx expo export --platform android --output-dir dist
