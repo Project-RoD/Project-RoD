@@ -2,8 +2,11 @@
 Shared setup for all tests. Every test gets a fake AI and its own empty
 database, so tests cost nothing and never touch rod.db.
 """
+import array
 import json
+import math
 import os
+import wave
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -47,6 +50,8 @@ class FakeSpeechToText:
         self.text = "Hei, jeg heter Kari"
         self.is_down = False
         self.can_convert = True
+        self.sounds = [(1, 0.1)] # What is in the recording, as (seconds, volume from 0 to 1)
+        self.paid_calls = 0
         self.files = []
         self.audio = SimpleNamespace(transcriptions=SimpleNamespace(create=self._create))
 
@@ -54,9 +59,15 @@ class FakeSpeechToText:
         self.files += [recording, wav]
         if not self.can_convert:
             raise ffmpeg.Error("ffmpeg", b"", b"Invalid data")
-        wav.write_bytes(recording.read_bytes())
+        samples = array.array("h")
+        for seconds, volume in self.sounds:
+            samples.extend(int(volume * 32767 * math.sin(i / 5)) for i in range(int(seconds * 16000)))
+        with wave.open(str(wav), "wb") as file:
+            file.setparams((1, 2, 16000, 0, "NONE", None))
+            file.writeframes(samples.tobytes())
 
     async def _create(self, model, file, **options):
+        self.paid_calls += 1
         if self.is_down:
             raise ConnectionError("The fake AI is down")
         return SimpleNamespace(text=self.text)
