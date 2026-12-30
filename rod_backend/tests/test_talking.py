@@ -13,7 +13,8 @@ def spoken(reply, translation):
 # Given a user on any level
 # When they talk to RoD
 # Then RoD is told to answer in one or two short sentences, and to stop at about 40 words
-#      when they ask for an explanation or a story. When they write, nothing changes
+#      when they ask for an explanation or a story. Then RoD talks like a friend, and ends with
+#      a question or an offer to go on. When they write, nothing changes
 @pytest.mark.parametrize("level", ["A1", "A2", "B1"])
 def test_rod_is_short_only_when_you_talk(app, rod, level):
     app.choose_level(level)
@@ -23,7 +24,9 @@ def test_rod_is_short_only_when_you_talk(app, rod, level):
     app.chat("Hei")
 
     when_talking, when_writing = [request[0]["content"] for request in rod.requests]
-    for rule in ["én eller to korte setninger", "forklaring eller en historie", "omtrent 40 ord", "Vil du høre mer?"]:
+    rules = ["én eller to korte setninger", "forklaring eller en historie", "omtrent 40 ord",
+             "slik en venn ville sagt det", "et lite eksempel", "med et kort spørsmål", "Vil du høre mer?"]
+    for rule in rules:
         assert rule in when_talking
         assert rule not in when_writing
 
