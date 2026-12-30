@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { router, Stack, useRouter } from 'expo-router';
 import { Image, Text, TouchableOpacity, StyleSheet, View } from 'react-native';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { API_BASE_URL } from '../constants/config';
+import { fontFiles } from '../constants/theme';
 import { getOrCreateUserId } from '../utils/user_manager';
 
 function ProfileIcon() {
@@ -43,13 +45,16 @@ function CouldNotLoadUser({ onRetry }: { onRetry: () => void }) {
 
 export default function RootLayout() {
   const [userStatus, setUserStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [isNewUser, setIsNewUser] = useState(false);
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  const fontReady = fontsLoaded || !!fontError; // Without the font, the app still works with the phone's own
 
   // Every screen needs the user ID, so load it before showing any of them
   const loadUser = useCallback(async () => {
     try {
       const { isNew } = await getOrCreateUserId();
+      setIsNewUser(isNew);
       setUserStatus('ready');
-      if (isNew) setTimeout(() => router.push('/level_select'), 500);
     } catch (e) {
       console.error('Failed to load the user ID', e);
       setUserStatus('failed');
@@ -58,8 +63,17 @@ export default function RootLayout() {
 
   useEffect(() => { loadUser(); }, [loadUser]);
 
+  // Ask a new user for their level, but only once the screens below are there to open it in
+  const askForLevel = isNewUser && userStatus === 'ready' && fontReady;
+  useEffect(() => {
+    if (!askForLevel) return;
+    const timer = setTimeout(() => router.push('/level_select'), 500);
+    return () => clearTimeout(timer);
+  }, [askForLevel]);
+
   if (!API_BASE_URL) return <MissingServerAddress />;
   if (userStatus === 'loading') return null;
+  if (!fontReady) return null;
   if (userStatus === 'failed') return <CouldNotLoadUser onRetry={loadUser} />;
 
   return (
