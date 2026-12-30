@@ -14,6 +14,7 @@ import { Fading, TalkButtons } from '../components/TalkButtons';
 import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
+import { useScreenOn } from '../utils/use_screen_on';
 import { useScrolling } from '../utils/use_scrolling';
 import { useTalking } from '../utils/use_talking';
 
@@ -28,6 +29,7 @@ export default function TalkScreen() {
     greeting: texts.greeting,
     onLevel: (strength) => level.set(withTiming(strength, { duration: 160 })),
   });
+  const keepScreenOn = useScreenOn(talk.phase);
 
   if (talk.phase === 'loading') {
     return <View style={styles.screen}><Sky /><Loading label={texts.loading} /></View>;
@@ -53,12 +55,16 @@ export default function TalkScreen() {
       </View>
     );
   }
-  return <Conversation talk={talk} level={level} />;
+  return <Conversation talk={talk} level={level} onTouch={keepScreenOn} />;
 }
 
-type ConversationProps = { talk: ReturnType<typeof useTalking>; level: ReturnType<typeof useSharedValue<number>> };
+type ConversationProps = {
+  talk: ReturnType<typeof useTalking>;
+  level: ReturnType<typeof useSharedValue<number>>;
+  onTouch: () => void;
+};
 
-function Conversation({ talk, level }: ConversationProps) {
+function Conversation({ talk, level, onTouch }: ConversationProps) {
   const texts = useTexts().talk;
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -95,6 +101,7 @@ function Conversation({ talk, level }: ConversationProps) {
     <View
       style={styles.screen}
       onLayout={(e) => setSize(e.nativeEvent.layout)}
+      onTouchStart={onTouch}
       onTouchEnd={talk.release}
       onTouchCancel={talk.release}
     >
