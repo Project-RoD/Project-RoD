@@ -13,6 +13,7 @@ const icons = {
   pen: <Path d="M4.5 19.5l1-4L16.5 4.5l3 3L8.5 18.5zM14 7l3 3" />,
   list: <Path d="M5 7h14M5 12h14M5 17h9" />,
   lightbulb: <Path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-.8 1-.8 1.5v.5H9.3V16c0-.5-.2-1-.8-1.5z" />,
+  down: <Path d="M12 5v14M6 13l6 6 6-6" />,
   send: <Path d="M12 19V5M6 11l6-6 6 6" />,
   sound: <Path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" />,
   speakerOn: (

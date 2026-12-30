@@ -135,18 +135,21 @@ export function Sky({ brightness = 1, clearBottom = 0, children }: SkyProps) {
 const FADE_STEPS = 12;
 
 /**
- * Lets the words inside a Sky fade out near the top of the screen. They are gone at "from", and fully visible at "to".
+ * Lets the words inside a Sky fade out near the top or the bottom of the screen. They are gone at "from", and fully visible
+ * at "to". At the bottom, "from" is the lowest of the two.
  * It covers them with thin strips of the empty sky, because React Native can't make something fade out by itself.
  */
 export function SkyFade({ from, to }: { from: number; to: number }) {
   const { width, height } = useWindowDimensions();
-  const step = Math.round((to - from) / FADE_STEPS); // Whole numbers, or the words shine through between the strips
-  const start = Math.round(from);
+  // Whole numbers, or the words shine through between the strips
+  const edge = (i: number) => Math.round(from + ((to - from) * i) / FADE_STEPS);
   const strips = [
-    { top: 0, height: start, opacity: 1 },
-    ...Array.from({ length: FADE_STEPS }, (_, i) => (
-      { top: start + i * step, height: step, opacity: 1 - (i + 0.5) / FADE_STEPS }
-    )),
+    from < to ? { top: 0, height: edge(0), opacity: 1 } : { top: edge(0), bottom: 0, opacity: 1 },
+    ...Array.from({ length: FADE_STEPS }, (_, i) => ({
+      top: Math.min(edge(i), edge(i + 1)),
+      height: Math.abs(edge(i + 1) - edge(i)),
+      opacity: 1 - (i + 0.5) / FADE_STEPS,
+    })),
   ];
   return strips.map((strip) => (
     <View

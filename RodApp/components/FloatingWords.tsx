@@ -1,48 +1,59 @@
-import { ComponentRef, useLayoutEffect, useRef, useState } from 'react';
+import { ComponentRef, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useTexts } from '../constants/texts';
 import { colors, talkingStyle } from '../constants/theme';
-import { Block, maxWidth, Place, placeMessages, step, toWords } from '../utils/floating_words';
+import { Block, maxWidth, Space, step, toWords } from '../utils/floating_words';
+import type { Scrolling } from '../utils/use_scrolling';
 import type { Message } from '../utils/use_talking';
 import { useTilt } from './Sky';
 
-const MOST_MESSAGES = 12; // More than there is room for, even on a tall screen
+// Only the messages near the big one are drawn, or a long conversation would be slow. More than there is room for
+const OLDER = 12;
+const NEWER = 3;
+const isNear = (age: number, big: number) => age < big + OLDER && age >= big - NEWER;
 
 type FloatingWordsProps = {
   /** The oldest first */
   messages: Message[];
   /** How many words of the newest message are said so far. null when it isn't being said right now */
   wordsShown: number | null;
-  screenWidth: number;
-  /** Where the newest message ends */
-  bottom: number;
-  /** Someone is about to say something, so make room for it */
-  waiting: boolean;
+  space: Space;
+  scrolling: Scrolling;
 };
 
-/** The conversation in Snakk. The newest message is the biggest, and the older ones float up and away. */
-export function FloatingWords({ messages, wordsShown, screenWidth, bottom, waiting }: FloatingWordsProps) {
+/** The conversation in Snakk. The message you are at is the biggest, and the others float away from it. */
+export function FloatingWords({ messages, wordsShown, space, scrolling }: FloatingWordsProps) {
   const tilt = useTilt();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
+  const { screenWidth, top, bottom, lift, waiting } = space;
+  const { places, show, big, cameFrom } = scrolling;
 
-  const shown = messages.slice(-MOST_MESSAGES);
-  const isMeasured = shown.every(({ key }) => sizes[key]);
-  const blocks: Block[] = shown.map(({ key, you, text }) => (
-    { you, fontSize: talkingStyle(text).fontSize!, ...(sizes[key] ?? { height: 0, right: 0 }) }
+  const blocks = useMemo(() => {
+    const newestFirst = [...messages].reverse();
+    const unknown = newestFirst.findIndex(({ key }) => !sizes[key]);
+    return newestFirst.slice(0, unknown === -1 ? undefined : unknown)
+      .map(({ key, you, text }): Block => ({ key, you, fontSize: talkingStyle(text).fontSize!, ...sizes[key] }));
+  }, [messages, sizes]);
+
+  useLayoutEffect(() => {
+    if (blocks.length) show({ blocks, space: { screenWidth, top, bottom, lift, waiting } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- show is a new function every time, but always does the same
+  }, [blocks, screenWidth, top, bottom, lift, waiting]);
+
+  const onSize = (key: string, { height, right }: Size) => setSizes((before) => (
+    before[key]?.height === height && before[key].right === right ? before : { ...before, [key]: { height, right } }
   ));
-  const places = isMeasured ? placeMessages(blocks, { screenWidth, bottom, waiting }) : [];
 
-  const onSize = (key: string, size: Size) => setSizes((before) => ({ ...before, [key]: size }));
-
-  return shown.map((message, i) => {
-    const age = shown.length - 1 - i;
+  return messages.map((message, i) => {
+    const age = messages.length - 1 - i;
+    if (!isNear(age, big) && !isNear(age, cameFrom)) return null;
     return (
       <Line
         key={message.key}
         message={message}
-        place={places[i]}
-        color={step(message.you ? colors.talkYou : colors.talkRod, age + (waiting ? 1 : 0))}
+        places={places}
+        color={step(message.you ? colors.talkYou : colors.talkRod, Math.abs(age - big) + (waiting ? 1 : 0))}
         wordsShown={age === 0 ? wordsShown : null}
         width={maxWidth(message.you, screenWidth)}
         tilt={tilt}
@@ -57,7 +68,7 @@ type ViewOnScreen = ComponentRef<typeof View>;
 
 type LineProps = {
   message: Message;
-  place?: Place;
+  places: Scrolling['places'];
   color: string;
   wordsShown: number | null;
   width: number;
@@ -65,12 +76,9 @@ type LineProps = {
   onSize: (key: string, size: Size) => void;
 };
 
-const SLIDE = { duration: 800, easing: Easing.bezier(0.2, 0.7, 0.2, 1) };
-
-function Line({ message, place, color, wordsShown, width, tilt, onSize }: LineProps) {
+function Line({ message, places, color, wordsShown, width, tilt, onSize }: LineProps) {
   const { key, you, text, notSent } = message;
   const texts = useTexts().talk;
-  const calm = useReducedMotion();
   const look = talkingStyle(text);
   const line = useRef<ViewOnScreen>(null);
   const words = useRef<(ViewOnScreen | null)[]>([]);
@@ -83,38 +91,27 @@ function Line({ message, place, color, wordsShown, width, tilt, onSize }: LinePr
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the size can change
   }, [key, text, width]);
 
-  const left = useSharedValue(0);
-  const top = useSharedValue(0);
-  const scale = useSharedValue(1);
-  const depth = useSharedValue(0);
-  const isPlaced = useRef(false);
-  useLayoutEffect(() => {
-    if (!place) return;
-    // A new message starts in its own place, so it never slides over the others
-    const move = isPlaced.current && !calm ? (to: number) => withTiming(to, SLIDE) : (to: number) => to;
-    left.set(move(place.left));
-    top.set(move(place.top));
-    scale.set(move(place.scale));
-    depth.set(move(place.depth));
-    isPlaced.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- place is a new object every time, but only its numbers matter
-  }, [place?.left, place?.top, place?.scale, place?.depth, calm]);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: left.get() + tilt.x.get() * depth.get() * scale.get() },
-      { translateY: top.get() + tilt.y.get() * depth.get() * scale.get() },
-      { scale: scale.get() },
-    ],
-  }));
+  const style = useAnimatedStyle(() => {
+    const place = places.get()[key];
+    if (!place) return { opacity: 0 };
+    const { left, top, scale, depth } = place;
+    return {
+      opacity: 1,
+      transform: [
+        { translateX: left + tilt.x.get() * depth * scale },
+        { translateY: top + tilt.y.get() * depth * scale },
+        { scale },
+      ],
+    };
+  });
 
   return (
     <Animated.View
       accessible
       accessibilityLabel={`${you ? texts.youSaid : texts.rodSaid} ${text}`}
-      style={[styles.line, { width, opacity: !place ? 0 : notSent ? 0.55 : 1 }, style]}
+      style={[styles.line, { width }, style]}
     >
-      <View ref={line} style={styles.words}>
+      <View ref={line} style={[styles.words, notSent && styles.notSent]}>
         {toWords(text).map((word, n) => (
           <View key={n} ref={(view) => { words.current[n] = view; }} style={{ marginRight: 0.24 * look.fontSize! }}>
             <Word
@@ -172,6 +169,7 @@ const styles = StyleSheet.create({
   line: { position: 'absolute', left: 0, top: 0, transformOrigin: 'top left' },
   words: { flexDirection: 'row', flexWrap: 'wrap' },
   word: { transitionProperty: 'color', transitionDuration: '0.9s' },
+  notSent: { opacity: 0.55 },
   hidden: { opacity: 0 },
   glow: {
     position: 'absolute', left: -GLOW_ROOM, right: -GLOW_ROOM - 5, top: -GLOW_ROOM, padding: GLOW_ROOM,

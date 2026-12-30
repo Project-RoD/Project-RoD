@@ -1,17 +1,20 @@
 import { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useSharedValue, withTiming } from 'react-native-reanimated';
 import { Button, TextButton } from '../components/Button';
 import { CalmMessage } from '../components/CalmMessage';
 import { FloatingWords } from '../components/FloatingWords';
+import { Icon } from '../components/Icon';
 import { Loading, TwinklingStars } from '../components/Loading';
 import { Sky, SkyFade } from '../components/Sky';
 import { Fading, TalkButtons } from '../components/TalkButtons';
 import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
+import { useScrolling } from '../utils/use_scrolling';
 import { useTalking } from '../utils/use_talking';
 
 const leave = () => router.dismissTo('/');
@@ -72,7 +75,17 @@ function Conversation({ talk, level }: ConversationProps) {
   const titleTop = Math.max(40, insets.top + 4);
   const translation = messages.at(-1)?.translation;
   const lift = ready && translation ? Math.max(0, translationHeight - ROOM_FOR_TRANSLATION) : 0;
-  const newestEnds = (size?.height ?? 0) - systemBar - (waiting ? 363 : 278 + lift);
+  const bottom = (size?.height ?? 0) - systemBar;
+  const newestEnds = bottom - (waiting ? 363 : 278);
+
+  // Not while you speak, because then a tap means that you're done
+  const canScroll = ready || phase === 'rodSpeaks';
+  const scrolling = useScrolling(canScroll);
+  const isBack = canScroll && scrolling.big > 0;
+  const speak = () => {
+    if (isBack) scrolling.toNewest();
+    talk.press();
+  };
 
   const hint = listening ? (quiet ? texts.stillThere : texts.listening)
     : problem === 'notHeard' ? texts.notHeard : texts.ready;
@@ -90,15 +103,21 @@ function Conversation({ talk, level }: ConversationProps) {
           <FloatingWords
             messages={messages}
             wordsShown={phase === 'yourWords' || phase === 'rodSpeaks' ? talk.wordsShown : null}
-            screenWidth={size.width}
-            bottom={newestEnds}
-            waiting={waiting}
+            space={{ screenWidth: size.width, top: titleTop + 64, bottom: newestEnds, lift, waiting }}
+            scrolling={scrolling}
           />
         )}
+        {size && <SkyFade from={bottom - 198} to={bottom - 252} />}
         <SkyFade from={titleTop + 18} to={titleTop + 64} />
       </Sky>
 
-      <View style={[styles.title, { top: titleTop }]}>
+      <GestureHandlerRootView style={StyleSheet.absoluteFill}>
+        <GestureDetector gesture={scrolling.gesture}>
+          <View style={StyleSheet.absoluteFill} />
+        </GestureDetector>
+      </GestureHandlerRootView>
+
+      <View pointerEvents="none" style={[styles.title, { top: titleTop }]}>
         <Fading opacity={ready ? 1 : 0}>
           <Text accessibilityRole="header" style={[type.smallTitle, styles.titleText]}>{texts.title}</Text>
         </Fading>
@@ -107,8 +126,9 @@ function Conversation({ talk, level }: ConversationProps) {
       {!!translation && size && (
         <Animated.Text
           accessibilityLanguage="en"
+          pointerEvents="none"
           onLayout={(e) => setTranslationHeight(e.nativeEvent.layout.height)}
-          style={[type.body, styles.translation, { top: newestEnds + 16, opacity: ready ? 1 : 0 }]}
+          style={[type.body, styles.translation, { top: newestEnds - lift + 16, opacity: ready && !scrolling.moved ? 1 : 0 }]}
         >
           {translation}
         </Animated.Text>
@@ -124,10 +144,10 @@ function Conversation({ talk, level }: ConversationProps) {
 
       <View style={[styles.bottom, { bottom: 48 + systemBar }]} pointerEvents="box-none">
         <View style={styles.hint} pointerEvents="box-none">
-          {ready && problem === 'notSent' ? (
+          {ready && !isBack && problem === 'notSent' ? (
             <NotSent onPress={talk.tryAgain} />
           ) : (
-            <Fading opacity={ready || listening ? 1 : 0}>
+            <Fading opacity={(ready && !isBack) || listening ? 1 : 0}>
               <Text
                 accessibilityLiveRegion="polite"
                 style={[type.hint, styles.hintText, problem === 'notHeard' && ready && styles.important]}
@@ -137,17 +157,35 @@ function Conversation({ talk, level }: ConversationProps) {
             </Fading>
           )}
         </View>
+        <View style={styles.toNewest} pointerEvents="box-none">
+          <Fading opacity={isBack ? 1 : 0} duration={0.3}>
+            <ToNewest onPress={scrolling.toNewest} />
+          </Fading>
+        </View>
         <TalkButtons
           state={ready ? 'ready' : listening ? 'listening' : 'busy'}
           quiet={quiet}
           level={level}
-          onMic={talk.press}
+          onMic={speak}
           onWrite={write}
           onLeave={leave}
           onCancel={talk.cancel}
         />
       </View>
     </View>
+  );
+}
+
+function ToNewest({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.toNewestButton, pressed && styles.pressed]}
+    >
+      <Text style={[type.textButton, styles.toNewestText]}>{useTexts().talk.toNewest}</Text>
+      <Icon name="down" size={18} color={colors.text} lineWidth={1.8} />
+    </Pressable>
   );
 }
 
@@ -192,6 +230,10 @@ const styles = StyleSheet.create({
   hint: { minHeight: 24, marginBottom: 20, marginHorizontal: 40, justifyContent: 'flex-end' },
   hintText: { color: colors.textQuiet, textAlign: 'center' },
   important: { color: colors.textSoft },
+  toNewest: { position: 'absolute', left: 0, right: 0, bottom: 90, alignItems: 'center' },
+  toNewestButton: { minWidth: 200, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  toNewestText: { color: colors.text },
+  pressed: { opacity: 0.7 },
   notSent: { minHeight: 44, marginVertical: -10, justifyContent: 'center' },
   tryAgain: { color: colors.text },
 });
