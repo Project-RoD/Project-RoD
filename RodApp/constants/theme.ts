@@ -26,9 +26,11 @@ export const colors = {
   correction: '#F0BE90', // Only for corrections and mistakes
   mic: '#F1F2F4',
   micLight: '226, 233, 255', // Red, green and blue, because the light fades out
-  // The words in Snakk, from the newest message to the oldest
-  talkRod: ['#FFFFFF', '#C6C9D1', '#A0A5AF', '#858A95'],
-  talkYou: ['#D9E7FF', '#AAB5C8', '#8B94A3', '#747C89'],
+  // The words in Snakk, from the big message and outwards. They get dimmer by being see-through, which is much lighter work
+  // for the phone than changing the colour of every word. On the dark sky, RoD's end up as #FFFFFF, #C6C9D1, #A0A5AF and
+  // #858A95, and yours as #D9E7FF, #AAB5C8, #8B94A3 and #747C89
+  talkRod: { words: ['#FFFFFF', '#F2F6FF', '#EAF1FF', '#E5EDFF'], light: [1, 0.812, 0.673, 0.567] },
+  talkYou: { words: ['#D9E7FF'], light: [1, 0.776, 0.624, 0.518] },
 };
 
 // Android picks a font file by name, so each weight is its own font. Don't use fontWeight.

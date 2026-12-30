@@ -24,6 +24,7 @@ const norwegian = {
     notHeard: 'Det fikk jeg ikke med meg. Prøv igjen.',
     notSent: 'Ikke sendt.',
     tryAgain: 'Prøv igjen',
+    toNewest: 'Til siste melding',
     // Read aloud by screen readers
     rodSaid: 'RoD:',
     youSaid: 'Du:',
