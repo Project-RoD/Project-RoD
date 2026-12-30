@@ -92,11 +92,17 @@ class App:
             "context_data": article,
         }))
 
-    def messages(self, conversation_id):
-        return self._ok(self.client.get(f"/chat/{conversation_id}"))["messages"]
+    def messages(self, conversation_id, user="kari"):
+        return self._ok(self.client.get(f"/chat/{conversation_id}", params={"user_id": user}))["messages"]
 
-    def corrections(self, conversation_id):
-        return self._ok(self.client.get(f"/feedback/{conversation_id}"))["feedback"]
+    def corrections(self, conversation_id, user="kari"):
+        return self._ok(self.client.get(f"/feedback/{conversation_id}", params={"user_id": user}))["feedback"]
+
+    def rename(self, conversation_id, title, user="kari"):
+        self._ok(self.client.patch(f"/conversations/{conversation_id}", json={"user_id": user, "title": title}))
+
+    def history(self, user="kari"):
+        return self._ok(self.client.get(f"/history/{user}"))["conversations"]
 
     def choose_level(self, level, user="kari"):
         self._ok(self.client.post("/user/level", json={"user_id": user, "level": level}))
