@@ -13,7 +13,7 @@ interface Article {
   summary: string;
   image_url: string;
   link: string;
-  level: string;
+  level: string | null; // null until it has been rated
 }
 
 const CATEGORIES = ["Nyheter", "Video", "Musikk", "Bøker"];
@@ -65,9 +65,11 @@ export default function MediaScreen() {
       
       <View style={styles.cardContent}>
         <View style={styles.metaRow}>
-            <View style={styles.badge}>
-                <Text style={styles.badgeText}>{item.level}</Text>
-            </View>
+            {item.level && (
+                <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{item.level}</Text>
+                </View>
+            )}
             <Text style={styles.source}>NRK.no</Text>
         </View>
 

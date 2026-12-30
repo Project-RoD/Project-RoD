@@ -332,10 +332,9 @@ def get_cached_media(limit=20) -> List[Dict]:
     conn.close()
     return [dict(row) for row in rows]
 
-def media_exists(link: str) -> bool:
-    """Checks if we already have this article (to save AI costs)."""
+def set_media_level(link: str, level: str):
     conn = get_connection()
     cursor = conn.cursor()
-    row = cursor.execute("SELECT 1 FROM media_cache WHERE link = ?", (link,)).fetchone()
+    cursor.execute("UPDATE media_cache SET level = ? WHERE link = ?", (level, link))
+    conn.commit()
     conn.close()
-    return row is not None

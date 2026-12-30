@@ -12,7 +12,7 @@ from src.services.textgen_service import get_rod_response
 from src.services.stt_service import speech_to_text, UnusableRecording
 from src.services.tts_service import text_to_speech
 from src.services.grammar_check_service import analyze_grammar
-from src.services.media_service import get_cached_news, refresh_news_background
+import src.services.media_service as media
 
 app = FastAPI()
 
@@ -236,11 +236,11 @@ async def get_history(user_id: str):
 @app.get("/media/news")
 async def get_news(background_tasks: BackgroundTasks):
     """
-    Returns DB content instantly. Triggers refresh for next time.
+    Returns the saved news. Triggers refresh for next time.
     """
-    news = await get_cached_news()
+    news = await media.get_news()
     
-    background_tasks.add_task(refresh_news_background)
+    background_tasks.add_task(media.refresh_news)
     
     return {"articles": news}
 

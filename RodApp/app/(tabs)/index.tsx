@@ -11,7 +11,7 @@ interface Article {
   title: string;
   image_url: string;
   link: string;
-  level: string;
+  level: string | null; // null until it has been rated
   summary: string;
 }
 
@@ -43,9 +43,11 @@ export default function HomeScreen() {
     >
       <Image source={{ uri: item.image_url }} style={styles.cardImage} />
       <View style={styles.cardOverlay}>
-        <View style={styles.levelBadge}>
-            <Text style={styles.levelText}>{item.level}</Text>
-        </View>
+        {item.level && (
+          <View style={styles.levelBadge}>
+              <Text style={styles.levelText}>{item.level}</Text>
+          </View>
+        )}
         <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
       </View>
     </TouchableOpacity>
