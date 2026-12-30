@@ -101,4 +101,32 @@ def test_ai_failure_gives_a_friendly_message(app, rod, checker):
     reply = app.chat("Hei")
 
     assert reply["content"].startswith("Beklager")
-    assert app.messages(reply["conversation_id"])[0] == {"role": "user", "content": "Hei"}
+    assert app.messages(reply["conversation_id"]) == [{"role": "user", "content": "Hei"}]
+
+
+# Given the AI answers with nothing at all
+# When the user sends a message
+# Then they get the same friendly message
+def test_an_empty_reply_gives_a_friendly_message(app, rod):
+    rod.answer = ""
+
+    reply = app.chat("Hei")
+
+    assert reply["content"].startswith("Beklager")
+
+
+# Given OpenAI was down for the last message
+# When it works again and the user sends another one
+# Then RoD sees both messages from the user, but not the error message
+def test_rod_never_sees_the_error_message(app, rod):
+    rod.is_down = True
+    failed = app.chat("Jeg heter Kari")
+    rod.is_down = False
+
+    app.chat("Er du der?", conversation_id=failed["conversation_id"])
+
+    instructions, *history = rod.requests[-1]
+    assert history == [
+        {"role": "user", "content": "Jeg heter Kari"},
+        {"role": "user", "content": "Er du der?"},
+    ]
