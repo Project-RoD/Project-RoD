@@ -46,6 +46,17 @@ const norwegian = {
       text: 'Sjekk at du har nett, og prøv igjen.',
     },
   },
+  write: {
+    placeholder: 'Skriv til RoD',
+    articleQuestion: 'Hva handler denne artikkelen om?',
+    // Read aloud by screen readers
+    voice: 'RoD, les svarene høyt',
+    chats: 'Samtaler',
+    corrections: 'Rettelser',
+    send: 'Send',
+    talk: 'Snakk med RoD',
+    rodWrites: 'RoD skriver',
+  },
 };
 
 export type Texts = typeof norwegian;

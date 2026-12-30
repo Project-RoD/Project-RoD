@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useSharedValue, withTiming } from 'react-native-reanimated';
@@ -14,12 +13,10 @@ import { Fading, TalkButtons } from '../components/TalkButtons';
 import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
+import { leaveConversation, switchToWriting } from '../utils/conversation_routes';
 import { useScreenOn } from '../utils/use_screen_on';
 import { useScrolling } from '../utils/use_scrolling';
 import { useTalking } from '../utils/use_talking';
-
-const leave = () => router.dismissTo('/');
-const write = () => router.dismissTo('/chat');
 
 /** Snakk: when you talk, everything else fades away and only the words are left. */
 export default function TalkScreen() {
@@ -38,7 +35,7 @@ export default function TalkScreen() {
     return (
       <View style={styles.screen}>
         <Sky clearBottom={320} />
-        <TopBar onBack={leave} />
+        <TopBar onBack={leaveConversation} />
         <CalmMessage {...texts.failed}><Button text={texts.tryAgain} onPress={talk.load} /></CalmMessage>
       </View>
     );
@@ -47,10 +44,10 @@ export default function TalkScreen() {
     return (
       <View style={styles.screen}>
         <Sky clearBottom={320} />
-        <TopBar onBack={leave} />
+        <TopBar onBack={leaveConversation} />
         <CalmMessage title={texts.noMic.title} text={texts.noMic.text}>
           <Button text={texts.noMic.open} onPress={() => Linking.openSettings()} />
-          <TextButton text={texts.write} onPress={write} />
+          <TextButton text={texts.write} onPress={switchToWriting} />
         </CalmMessage>
       </View>
     );
@@ -179,8 +176,8 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
           quiet={quiet}
           level={level}
           onMic={speak}
-          onWrite={write}
-          onLeave={leave}
+          onWrite={switchToWriting}
+          onLeave={leaveConversation}
           onCancel={talk.cancel}
         />
       </View>

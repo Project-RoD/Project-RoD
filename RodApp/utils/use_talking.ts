@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState, DeviceEventEmitter } from 'react-native';
+import { AppState } from 'react-native';
 import {
   getRecordingPermissionsAsync, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder,
 } from 'expo-audio';
-import { chatWasUsed, CurrentChat, getCurrentChat, startNewChat } from './current_chat';
+import type { CurrentChat } from './current_chat';
 import { toWords } from './floating_words';
 import { listen, startListening } from './listening';
 import { readAloud, wait } from './read_aloud';
-import { getAnswer, getMessages, getVoice, getWords } from './talk_api';
+import { askRod, openConversation } from './sending';
+import { getVoice, getWords } from './talk_api';
 
 export type Message = {
   key: string;
@@ -71,14 +72,14 @@ export function useTalking({ greeting, onLevel }: Options) {
   const load = async () => {
     setPhase('loading');
     try {
-      let current = await getCurrentChat();
-      const saved = current.conversationId === null ? [] : await getMessages(current.conversationId);
-      if (saved === null) current = await startNewChat(); // The old one no longer exists
+      const { chat: current, saved } = await openConversation();
       const { status } = await getRecordingPermissionsAsync();
       if (!isOpen.current) return;
       chat.current = current;
-      setMessages(saved?.length
-        ? saved.map(({ role, content }, i) => ({ key: `saved-${i}`, you: role === 'user', text: content }))
+      setMessages(saved.length
+        ? saved.map(({ role, content, translation }, i) => ({
+          key: `saved-${i}`, you: role === 'user', text: content, translation: i === saved.length - 1 ? translation : null,
+        }))
         : [{ key: 'greeting', you: false, text: greeting }]);
       setPhase(status === 'denied' ? 'noMic' : 'ready');
     } catch (e) {
@@ -201,7 +202,7 @@ export function useTalking({ greeting, onLevel }: Options) {
   const sendMessage = async (message: Message, wordsAreShown: Promise<void>) => {
     try {
       const target = chat.current!;
-      const [reply] = await Promise.all([getReply(target, message.text), wordsAreShown]);
+      const [reply] = await Promise.all([getReply(target, message), wordsAreShown]);
       if (!isOpen.current) return;
       chat.current = { ...target, conversationId: reply.conversationId };
       setMessages((before) => [
@@ -230,10 +231,8 @@ export function useTalking({ greeting, onLevel }: Options) {
     }
   };
 
-  const getReply = async (target: CurrentChat, text: string) => {
-    const answer = await getAnswer(target, text);
-    await chatWasUsed(target.key, answer.conversationId);
-    DeviceEventEmitter.emit('streakUpdate');
+  const getReply = async (target: CurrentChat, message: Message) => {
+    const answer = await askRod(target, message, { talking: true });
     if (!isOpen.current) return { ...answer, voice: null }; // Nobody is listening, so don't pay for the voice
     const voice = await getVoice(answer.text).catch((e) => {
       console.warn('The voice failed, so RoD only writes', e);

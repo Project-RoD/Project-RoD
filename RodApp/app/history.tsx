@@ -49,14 +49,12 @@ export default function HistoryScreen() {
 
   const handleSelect = async (id: number) => {
     await openChat(id);
-    router.dismiss();
-    router.navigate('/chat');
+    router.dismissTo('/chat');
   };
 
   const handleNewChat = async () => {
     await startNewChat();
-    router.dismiss();
-    router.navigate('/chat');
+    router.dismissTo('/chat');
   };
 
   // Open the name edit window

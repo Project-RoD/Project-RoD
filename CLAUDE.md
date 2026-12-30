@@ -62,6 +62,6 @@ For free testing, use fake keys and point `OPENAI_BASE_URL` at a local fake serv
 - `rod_backend/src/services/`: one file per job. `textgen` = replies, `grammar_check` = feedback,
   `stt`/`tts` = speech in/out, `media` = NRK news, `db` = all SQL
 - `rod_backend/rod.db`: local database, created on first start, not in git
-- `RodApp/app/`: screens, where file name = route. `talk.tsx` is where you talk, `(tabs)/chat.tsx` where you write
+- `RodApp/app/`: screens, where file name = route. `talk.tsx` is where you talk, `chat.tsx` where you write
 - `RodApp/constants/config.ts`: endpoint URLs, built from the address in `RodApp/.env`
 - `RodApp/utils/user_manager.ts`: creates and stores the device's user ID

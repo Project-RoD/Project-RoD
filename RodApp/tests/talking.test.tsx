@@ -57,6 +57,7 @@ jest.mock('../utils/current_chat', () => ({
   getCurrentChat: async () => mockChat,
   startNewChat: async () => ({ ...mockChat, conversationId: null }),
   chatWasUsed: async () => null,
+  isSameChat: (a: typeof mockChat, b: typeof mockChat) => a.key === b.key,
 }));
 
 const mockApi = {
@@ -327,6 +328,20 @@ test('the conversation goes on where you left it', async () => {
   await open();
 
   expect(talk.messages).toMatchObject([{ you: true, text: 'Hei' }, { you: false, text: 'Hei, Kari!' }]);
+});
+
+// Given a chat at A1, where every reply was saved with a translation
+// When the user switches from Skriv to Snakk
+// Then only RoD's newest message has its translation there
+test('only the newest message is translated in Snakk', async () => {
+  mockChat.conversationId = 7;
+  mockApi.getMessages.mockResolvedValue([
+    { role: 'assistant', content: 'Hei!', translation: 'Hi!' }, { role: 'user', content: 'Hei', translation: null },
+    { role: 'assistant', content: 'Hva skjer?', translation: 'What is up?' },
+  ]);
+  await open();
+
+  expect(talk.messages.map((message) => message.translation)).toEqual([null, null, 'What is up?']);
 });
 
 // Given a chat that can't be loaded

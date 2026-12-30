@@ -6,7 +6,8 @@ import { colors, type } from '../constants/theme';
 import { IconButton } from './Button';
 
 type TopBarProps = {
-  title?: string;
+  /** Usually a text */
+  title?: ReactNode;
   onBack: () => void;
   /** The buttons on the right */
   children?: ReactNode;
@@ -20,7 +21,7 @@ export function TopBar({ title, onBack, children }: TopBarProps) {
     <View style={[styles.bar, { marginTop: Math.max(28, top) }]}>
       <IconButton icon="back" label={texts.back} onPress={onBack} />
       <View style={styles.title}>
-        {!!title && (
+        {typeof title !== 'string' ? title : (
           <Text accessibilityRole="header" numberOfLines={1} style={[type.button, styles.titleText]}>{title}</Text>
         )}
       </View>
