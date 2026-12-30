@@ -12,7 +12,8 @@ def spoken(reply, translation):
 
 # Given a user on any level
 # When they talk to RoD
-# Then RoD is told to answer in one or two short sentences, but not when they write
+# Then RoD is told to answer in one or two short sentences, and to stop at about 40 words
+#      when they ask for an explanation or a story. When they write, nothing changes
 @pytest.mark.parametrize("level", ["A1", "A2", "B1"])
 def test_rod_is_short_only_when_you_talk(app, rod, level):
     app.choose_level(level)
@@ -22,8 +23,17 @@ def test_rod_is_short_only_when_you_talk(app, rod, level):
     app.chat("Hei")
 
     when_talking, when_writing = [request[0]["content"] for request in rod.requests]
-    assert "én eller to korte setninger" in when_talking
-    assert "én eller to korte setninger" not in when_writing
+    for rule in ["én eller to korte setninger", "forklaring eller en historie", "omtrent 40 ord", "Vil du høre mer?"]:
+        assert rule in when_talking
+        assert rule not in when_writing
+
+
+# Given a user on A1 or A2
+# When they talk to RoD
+# Then RoD is told to use very simple words, also in the longer answers. Higher levels don't get this rule
+@pytest.mark.parametrize("level, simple", [("A1", True), ("A2", True), ("B1", False)])
+def test_lower_levels_get_simple_words(level, simple):
+    assert ("veldig enkle og vanlige ord" in get_system_prompt(level, talking=True)) == simple
 
 
 # Given a user on A1

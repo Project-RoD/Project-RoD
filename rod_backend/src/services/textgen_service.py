@@ -18,8 +18,12 @@ ENGLISH_WHEN_TALKING = "Svar på enkel norsk. Den engelske oversettelsen skal st
 
 TALKING_RULES = """
 DERE SNAKKER SAMMEN MED STEMMEN. Disse reglene gjelder foran reglene over:
-1. **LENGDE:** Svar med én eller to korte setninger. Aldri mer, heller ikke når brukeren ber om en lang forklaring.
-2. **BARE DET DU SIER HØYT:** Ingen emojier, lister, overskrifter eller parenteser.
+1. **LENGDE:** Svar vanligvis med én eller to korte setninger. Bare når brukeren ber om en forklaring eller en historie, kan du si mer: opptil omtrent 40 ord til sammen.
+2. **KORTE SETNINGER:** Bruk korte setninger på omtrent 10 ord, også i de lengre svarene. Er det mer å si, kan du tilby å fortsette, for eksempel "Vil du høre mer?".
+3. **BARE DET DU SIER HØYT:** Ingen emojier, lister, overskrifter eller parenteser.
+"""
+
+SIMPLE_WORDS_WHEN_TALKING = """4. **ENKLE ORD:** Bruk bare veldig enkle og vanlige ord, også når du forklarer noe vanskelig.
 """
 
 TRANSLATION_FORMAT = """
@@ -37,6 +41,8 @@ def get_system_prompt(level: str, talking: bool = False) -> str:
     if not talking:
         return prompt
     prompt = prompt.replace(ENGLISH_WHEN_WRITING, ENGLISH_WHEN_TALKING) + TALKING_RULES
+    if level in ('A1', 'A2'):
+        prompt += SIMPLE_WORDS_WHEN_TALKING
     return prompt + TRANSLATION_FORMAT if level == 'A1' else prompt
 
 def _get_persona(level: str) -> str:
@@ -113,7 +119,7 @@ async def get_rod_response(conversation_history, level: str = 'A1'):
 
 async def get_spoken_response(conversation_history, level: str = 'A1') -> Optional[dict]:
     """
-    A short reply for when the user talks: {"text": ..., "translation": ...}.
+    A reply for when the user talks, shorter than in writing: {"text": ..., "translation": ...}.
     Only A1 gets a translation. Returns None if the AI fails or has nothing to say.
     """
     prompt = get_system_prompt(level, talking=True)
