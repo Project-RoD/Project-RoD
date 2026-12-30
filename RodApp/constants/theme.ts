@@ -18,6 +18,7 @@ export const colors = {
   buttonSecond: '#1C1F25',
   buttonSecondText: '#F1F2F4',
   menu: '#08090C',
+  switchOff: '#2B2F37',
   line: 'rgba(255, 255, 255, 0.1)',
   correction: '#F0BE90', // Only for corrections and mistakes
 };
@@ -47,6 +48,7 @@ export const type = {
   newsHeadline: style(500, 30, 35, -0.03),
   sectionTitle: style(500, 24, 30, -0.02),
   row: style(500, 18, 23),
+  rowPlain: style(400, 18, 23),
   body: style(400, 17, 25),
   button: style(600, 17, 25),
   description: style(400, 16, 23),
