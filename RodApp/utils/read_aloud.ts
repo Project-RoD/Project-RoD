@@ -28,19 +28,19 @@ export function readAloud({ text, voice, onWord }: ReadAloud): { done: Promise<v
       if (count > shown) onWord(shown = count);
     };
     if (player) {
+      // Don't use player.playing for this. It is also false while the sound stops to load more
+      let hasEnded = false;
+      player.addListener('playbackStatusUpdate', ({ didJustFinish }) => { hasEnded ||= didJustFinish; });
       player.play();
       let position = 0;
       let movedAt = Date.now();
-      let hasStarted = false;
-      while (!stopped && Date.now() - movedAt < LONGEST_STOP) {
+      while (!stopped && !hasEnded && Date.now() - movedAt < LONGEST_STOP) {
         await wait(CHECK_EVERY);
         if (player.currentTime > position) {
           position = player.currentTime;
           movedAt = Date.now();
         }
-        hasStarted ||= player.playing && position > 0;
-        if (hasStarted) show(wordsAt(position, times, total));
-        if (hasStarted && !player.playing) break; // It's finished
+        if (position > 0) show(wordsAt(position, times, total));
       }
     }
     while (!stopped && shown < total) {
