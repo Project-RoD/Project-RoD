@@ -5,7 +5,19 @@ import { useTalking } from '../utils/use_talking';
 import type { Answer, SavedMessage, Voice } from '../utils/talk_api';
 
 const mockPhone = { mic: 'granted' as 'granted' | 'denied' | 'undetermined', answer: 'granted', loudness: -20, recording: false };
-const mockSound = { startedAt: null as number | null, seconds: 2, hangs: false, played: [] as string[] };
+// stop: the sound stops to load more, at this second and for this many seconds
+const mockSound = {
+  startedAt: null as number | null, seconds: 2, hangs: false, stop: { at: 0, seconds: 0 }, played: [] as string[],
+  get stopsNow() {
+    const passed = (Date.now() - this.startedAt!) / 1000;
+    return passed >= this.stop.at && passed < this.stop.at + this.stop.seconds;
+  },
+  get currentTime() {
+    if (this.hangs || this.startedAt === null) return 0;
+    const passed = (Date.now() - this.startedAt) / 1000;
+    return Math.min(this.seconds, passed - Math.min(this.stop.seconds, Math.max(0, passed - this.stop.at)));
+  },
+};
 jest.mock('expo-audio', () => ({
   RecordingPresets: {},
   getRecordingPermissionsAsync: async () => ({ status: mockPhone.mic, granted: mockPhone.mic === 'granted' }),
@@ -22,9 +34,20 @@ jest.mock('expo-audio', () => ({
     getStatus: () => ({ metering: mockPhone.loudness }),
   }),
   createAudioPlayer: ({ uri }: { uri: string }) => ({
-    play: () => { mockSound.played.push(uri); mockSound.startedAt = Date.now(); },
-    get currentTime() { return mockSound.hangs ? 0 : Math.min(mockSound.seconds, (Date.now() - mockSound.startedAt!) / 1000); },
-    get playing() { return !mockSound.hangs && this.currentTime < mockSound.seconds; },
+    play: () => {
+      mockSound.played.push(uri);
+      mockSound.startedAt = Date.now();
+    },
+    // Tells when the sound is finished, as the real one does
+    addListener: (_event: string, tell: (status: { didJustFinish: boolean }) => void) => {
+      const check = setInterval(() => {
+        const didJustFinish = mockSound.currentTime >= mockSound.seconds;
+        if (didJustFinish) clearInterval(check);
+        tell({ didJustFinish });
+      }, 10);
+    },
+    get currentTime() { return mockSound.currentTime; },
+    get playing() { return !mockSound.hangs && !mockSound.stopsNow && this.currentTime < mockSound.seconds; },
     remove: () => {},
   }),
 }));
@@ -68,7 +91,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   Object.assign(mockPhone, { mic: 'granted', answer: 'granted', loudness: -20, recording: false });
-  Object.assign(mockSound, { startedAt: null, seconds: 2, hangs: false, played: [] });
+  Object.assign(mockSound, { startedAt: null, seconds: 2, hangs: false, stop: { at: 0, seconds: 0 }, played: [] });
   mockChat = { key: 'a', conversationId: null, article: null, lastUsed: 0 };
   Object.values(mockApi).forEach((ask) => ask.mockReset());
   mockApi.getWords.mockResolvedValue('Jeg var ute');
@@ -145,6 +168,26 @@ test('words light up as they are spoken', async () => {
   expect(talk.wordsShown).toBe(2); // The pause
   await wait(400);
   expect(talk.wordsShown).toBe(3);
+});
+
+// Given a slow connection
+// When the sound stops for a moment in the middle, to load the rest
+// Then the words wait for it, and RoD isn't cut off
+test('RoD is not cut off when the sound stops to load', async () => {
+  mockSound.stop = { at: 0.6, seconds: 0.3 };
+  await open();
+  await tap();
+  await act(async () => { talk.finish(); });
+  while (talk.phase !== 'rodSpeaks') await wait(10);
+
+  await wait(1600); // The last word comes 1.5 seconds into the sound, which is now after 1.8
+  expect(talk.wordsShown).toBe(2);
+  await wait(300);
+  expect(talk.wordsShown).toBe(3);
+  await wait(300); // After 2.2 of 2.3 seconds
+  expect(talk.phase).toBe('rodSpeaks');
+  await wait(1200);
+  expect(talk.phase).toBe('ready');
 });
 
 // Given the voice fails, or the sound never starts
