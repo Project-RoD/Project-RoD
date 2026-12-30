@@ -9,9 +9,11 @@ import { StatusBar } from 'expo-status-bar';
 import { getRandomWord, isWordValid } from '../../constants/word_list';
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
+import { checkGuess } from '../../utils/word_game';
 
 const MAX_GUESSES = 6;
 const WORD_LENGTH = 5;
+const CELL_COLORS = { correct: '#538D4E', present: '#B59F3B', absent: '#3A3A3C' };
 
 export default function GameScreen() {
   const [solution, setSolution] = useState("");
@@ -98,17 +100,13 @@ export default function GameScreen() {
   };
 
   // RENDER HELPERS
-  const getCellColor = (guess: string, index: number, char: string) => {
-    if (char === solution[index]) return '#538D4E';
-    if (solution.includes(char)) return '#B59F3B';
-    return '#3A3A3C';
-  };
 
   const renderGrid = () => {
     const rows = [];
     for (let i = 0; i < MAX_GUESSES; i++) {
       const isCurrentRow = i === guesses.length;
       const guess = guesses[i] || "";
+      const results = checkGuess(guess, solution);
       const rowChars = [];
 
       for (let j = 0; j < WORD_LENGTH; j++) {
@@ -117,7 +115,7 @@ export default function GameScreen() {
         let textStyle = styles.cellText;
 
         if (guess) {
-           const bg = getCellColor(guess, j, char || "");
+           const bg = CELL_COLORS[results[j]];
            style = { ...styles.cell, backgroundColor: bg, borderColor: bg };
            textStyle = { ...styles.cellText, color: 'white' };
         } else if (char) {
