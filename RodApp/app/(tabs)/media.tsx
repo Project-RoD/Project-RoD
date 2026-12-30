@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { 
   View, Text, StyleSheet, FlatList, Image, TouchableOpacity, 
   ActivityIndicator, Linking, Alert 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { ENDPOINTS } from '../constants/config';
-import { startNewChat } from '../utils/current_chat';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ENDPOINTS } from '../../constants/config';
+import { startNewChat } from '../../utils/current_chat';
 
 interface Article {
   title: string;
@@ -24,15 +24,12 @@ export default function MediaScreen() {
   // FILTER STATE
   const [filterLevel, setFilterLevel] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchNews();
-  }, []);
-
   const fetchNews = async () => {
     try {
       const res = await fetch(ENDPOINTS.MEDIA_NEWS);
       const data = await res.json();
       setArticles(data.articles || []);
+      hasNews.current = data.articles?.length > 0;
     } catch (e) {
       console.error("Failed to load media", e);
     } finally {
@@ -40,13 +37,16 @@ export default function MediaScreen() {
     }
   };
 
+  // Get the news the first time, and try again later if there was nothing to show
+  const hasNews = useRef(false);
+  useFocusEffect(useCallback(() => { if (!hasNews.current) fetchNews(); }, []));
+
   const handleOpenLink = (url: string) => {
     Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open link"));
   };
 
   const handleDiscuss = async (item: Article) => {
     await startNewChat({ title: item.title, summary: item.summary });
-    router.dismiss();
     router.navigate('/chat');
   };
 
@@ -85,7 +85,7 @@ export default function MediaScreen() {
                 style={[styles.btn, styles.discussBtn]} 
                 onPress={() => handleDiscuss(item)}
             >
-                <Image source={require('../assets/icons/chat_icon.png')} style={styles.btnIcon} />
+                <Image source={require('../../assets/icons/chat_icon.png')} style={styles.btnIcon} />
                 <Text style={styles.discussText}>Diskuter</Text>
             </TouchableOpacity>
         </View>
@@ -94,12 +94,9 @@ export default function MediaScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Media Hub</Text>
-        <TouchableOpacity onPress={() => router.back()}>
-            <Text style={styles.closeText}>Lukk</Text>
-        </TouchableOpacity>
       </View>
 
       {loading ? (
@@ -140,7 +137,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F2F2F7' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: 'white' },
   headerTitle: { fontSize: 24, fontWeight: 'bold' },
-  closeText: { color: '#007AFF', fontSize: 16, fontWeight: '600' },
   card: { backgroundColor: 'white', borderRadius: 16, marginBottom: 20, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 },
   cardImage: { width: '100%', height: 180 },
   cardContent: { padding: 15 },

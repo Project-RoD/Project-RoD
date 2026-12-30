@@ -1,24 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { router, Stack, useRouter } from 'expo-router';
-import { Image, Text, TouchableOpacity, StyleSheet, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { Text, TouchableOpacity, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SkyMotionProvider } from '../components/Sky';
 import { API_BASE_URL } from '../constants/config';
 import { fontFiles } from '../constants/theme';
 import { getOrCreateUserId } from '../utils/user_manager';
-
-function ProfileIcon() {
-  const router = useRouter();
-  return (
-    <TouchableOpacity onPress={() => router.push('/profile')}>
-      <Image 
-        source={require('../assets/icons/profile_icon.png')}
-        style={styles.profileIcon}
-      />
-    </TouchableOpacity>
-  );
-}
 
 function MissingServerAddress() {
   return (
@@ -95,25 +83,9 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
-          name="profile"
-          options={{
-            title: 'Profile',
-            presentation: 'modal',
-            headerRight: () => <ProfileIcon />,
-          }}
-        />
-        <Stack.Screen
           name="history"
           options={{
             title: 'History',
-            presentation: 'modal',
-            headerShown: false,
-          }}
-        />
-        <Stack.Screen
-          name="media" 
-          options={{
-            title: 'Media Hub',
             presentation: 'modal',
             headerShown: false,
           }}
@@ -129,10 +101,4 @@ const styles = StyleSheet.create({
   missingText: { fontSize: 16, lineHeight: 24 },
   retryButton: { marginTop: 20, padding: 14, borderRadius: 10, backgroundColor: '#007AFF', alignItems: 'center' },
   retryText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-  profileIcon: {
-    width: 30,
-    height: 30,
-    marginRight: 1,
-    tintColor: 'gray',
-  }
 });

@@ -73,7 +73,7 @@ export default function ChatScreen() {
                 style={styles.headerIconOriginal} 
              />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push('/profile')}>
+          <TouchableOpacity onPress={() => router.navigate('/you')}>
              <Image 
                 source={require('../../assets/icons/profile_icon.png')} 
                 style={styles.profileIcon} 
