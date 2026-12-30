@@ -1,0 +1,52 @@
+// Decides how strong the light is while you speak, and when a recording should stop by itself.
+
+const SECOND = 1000;
+const ASK_AFTER = 15 * SECOND; // "Er du der fortsatt?"
+const STOP_AFTER = 20 * SECOND;
+const LONGEST = 120 * SECOND; // In a noisy room it may never get quiet
+const SPEECH_SECONDS = 0.2 * SECOND; // Longer than a click
+
+// Loudness from the phone: 0 dB is the loudest possible, and a quiet room is below this
+const SPEECH = -40;
+const LOUD = -10;
+
+export type Listening = {
+  /** How strong the light is, from 0 to 1 */
+  level: number;
+  /** It has been quiet for so long that RoD asks if you are there */
+  quiet: boolean;
+  /** Set when the recording should stop by itself */
+  stop: 'send' | 'close' | null;
+  spoke: boolean;
+  startedAt: number;
+  heardAt: number;
+  soundSince: number | null;
+};
+
+export function startListening(now = Date.now()): Listening {
+  return { level: 0.4, quiet: false, stop: null, spoke: false, startedAt: now, heardAt: now, soundSince: null };
+}
+
+/** Call this several times a second. loudness: undefined on phones that can't measure it */
+export function listen(before: Listening, loudness: number | undefined, now = Date.now()): Listening {
+  const hasSound = loudness === undefined || loudness > SPEECH;
+  const soundSince = hasSound ? before.soundSince ?? now : null;
+  const spoke = before.spoke || (soundSince !== null && now - soundSince >= SPEECH_SECONDS);
+  const heardAt = hasSound ? now : before.heardAt;
+  const silence = now - heardAt;
+  const tooLong = silence >= STOP_AFTER || now - before.startedAt >= LONGEST;
+  return {
+    ...before,
+    level: hasSound ? brightness(loudness) : 0,
+    quiet: silence >= ASK_AFTER,
+    stop: tooLong ? (spoke ? 'send' : 'close') : null,
+    spoke,
+    heardAt,
+    soundSince,
+  };
+}
+
+function brightness(loudness: number | undefined) {
+  if (loudness === undefined) return 0.4;
+  return Math.min(1, 0.25 + 0.75 * ((loudness - SPEECH) / (LOUD - SPEECH)));
+}

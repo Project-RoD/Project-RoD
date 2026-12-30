@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SkyMotionProvider } from '../components/Sky';
 import { API_BASE_URL } from '../constants/config';
-import { fontFiles } from '../constants/theme';
+import { colors, fontFiles } from '../constants/theme';
 import { getOrCreateUserId } from '../utils/user_manager';
 
 function MissingServerAddress() {
@@ -72,6 +72,10 @@ export default function RootLayout() {
         <Stack.Screen 
           name="(tabs)" 
           options={{ headerShown: false }} 
+        />
+        <Stack.Screen
+          name="talk"
+          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
         />
         <Stack.Screen
           name="level_select"

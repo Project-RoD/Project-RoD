@@ -30,7 +30,7 @@ export default function MapScreen() {
         <Text accessibilityRole="header" style={[type.screenTitle, styles.title]}>{texts.title}</Text>
         <Text style={[type.body, styles.text]}>{texts.text}</Text>
       </View>
-      <Button second text={texts.talk} onPress={() => router.navigate('/chat')} style={styles.button} />
+      <Button second text={texts.talk} onPress={() => router.navigate('/talk')} style={styles.button} />
     </View>
   );
 }

@@ -15,6 +15,36 @@ const norwegian = {
     text: 'Noe nytt er på vei hit. Følg med på himmelen.',
     talk: 'Snakk med RoD så lenge',
   },
+  talk: {
+    title: 'RoD',
+    greeting: 'Hei! Hva har du lyst til å snakke om?',
+    ready: 'Trykk eller hold inne for å snakke',
+    listening: 'Trykk hvor som helst når du er ferdig',
+    stillThere: 'Er du der fortsatt?',
+    notHeard: 'Det fikk jeg ikke med meg. Prøv igjen.',
+    notSent: 'Ikke sendt.',
+    tryAgain: 'Prøv igjen',
+    // Read aloud by screen readers
+    rodSaid: 'RoD:',
+    youSaid: 'Du:',
+    speak: 'Snakk',
+    finished: 'Ferdig',
+    cancel: 'Avbryt',
+    leave: 'Avslutt samtalen',
+    write: 'Skriv i stedet',
+    rodListens: 'RoD hører på',
+    rodThinks: 'RoD tenker',
+    loading: 'Henter samtalen',
+    noMic: {
+      title: 'RoD kan ikke høre deg ennå',
+      text: 'Gi RoD lov til å bruke mikrofonen i innstillingene på telefonen.',
+      open: 'Åpne innstillingene',
+    },
+    failed: {
+      title: 'Fikk ikke hentet samtalen',
+      text: 'Sjekk at du har nett, og prøv igjen.',
+    },
+  },
 };
 
 export type Texts = typeof norwegian;

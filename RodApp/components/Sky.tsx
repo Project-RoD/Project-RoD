@@ -50,7 +50,7 @@ function FollowPhone({ x, y }: Motion) {
 }
 
 /** How far the phone is tilted. On a screen you can't see it stands still, so it costs nothing. */
-function useTilt(): Motion {
+export function useTilt(): Motion {
   const motion = useContext(SkyMotion);
   if (!motion) throw new Error('The sky needs SkyMotionProvider around the app');
   const { x: phoneX, y: phoneY, watch } = motion;
@@ -92,13 +92,15 @@ type SkyProps = {
   brightness?: number;
   /** Height of the text at the bottom of the screen. No bright stars there */
   clearBottom?: number;
+  /** Drawn behind the stars, so SkyFade can hide it without hiding the stars. Can't be tapped */
+  children?: ReactNode;
 };
 
 /**
  * The night sky. Put it first on a screen, behind everything else.
  * It also makes the clock and battery at the top of the phone light, but only while the screen is showing.
  */
-export function Sky({ brightness = 1, clearBottom = 0 }: SkyProps) {
+export function Sky({ brightness = 1, clearBottom = 0, children }: SkyProps) {
   const { width, height } = useWindowDimensions();
   const isFocused = useIsFocused();
   const { x, y } = useTilt();
@@ -111,19 +113,51 @@ export function Sky({ brightness = 1, clearBottom = 0 }: SkyProps) {
   const scale = Math.max(width / DRAWN.width, height / DRAWN.height);
   const haze = `rgba(196, 206, 230, ${0.055 * brightness})`;
   return (
-    <View style={[StyleSheet.absoluteFill, styles.sky]} pointerEvents="none" aria-hidden>
+    <View style={[StyleSheet.absoluteFill, styles.sky]} pointerEvents="none">
       {isFocused && <StatusBar style="light" />}
       <View
+        aria-hidden
         style={[styles.haze, {
           left: -130 * scale, top: 270 * scale, width: 650 * scale, height: 170 * scale,
           backgroundImage: `radial-gradient(50% 50% at 50% 50%, ${haze}, rgba(196, 206, 230, 0))`,
         }]}
       />
-      <MovingStars stars={stars.far} size={layers.far.size} move={layers.far.move} x={x} y={y} />
-      <MovingStars stars={stars.middle} size={layers.middle.size} move={layers.middle.move} x={x} y={y} />
-      <MovingStars stars={stars.near} size={layers.near.size} move={layers.near.move} x={x} y={y} />
+      {children}
+      <View style={StyleSheet.absoluteFill} aria-hidden>
+        <MovingStars stars={stars.far} size={layers.far.size} move={layers.far.move} x={x} y={y} />
+        <MovingStars stars={stars.middle} size={layers.middle.size} move={layers.middle.move} x={x} y={y} />
+        <MovingStars stars={stars.near} size={layers.near.size} move={layers.near.move} x={x} y={y} />
+      </View>
     </View>
   );
+}
+
+const FADE_STEPS = 12;
+
+/**
+ * Lets the words inside a Sky fade out near the top of the screen. They are gone at "from", and fully visible at "to".
+ * It covers them with thin strips of the empty sky, because React Native can't make something fade out by itself.
+ */
+export function SkyFade({ from, to }: { from: number; to: number }) {
+  const { width, height } = useWindowDimensions();
+  const step = Math.round((to - from) / FADE_STEPS); // Whole numbers, or the words shine through between the strips
+  const start = Math.round(from);
+  const strips = [
+    { top: 0, height: start, opacity: 1 },
+    ...Array.from({ length: FADE_STEPS }, (_, i) => (
+      { top: start + i * step, height: step, opacity: 1 - (i + 0.5) / FADE_STEPS }
+    )),
+  ];
+  return strips.map((strip) => (
+    <View
+      key={strip.top}
+      aria-hidden
+      style={[styles.strip, strip, {
+        // The same gradient as the whole sky, moved up to where the strip is
+        backgroundImage: `radial-gradient(${1.2 * width}px ${0.6 * height}px at 50% ${-0.05 * height - strip.top}px, ${GRADIENT})`,
+      }]}
+    />
+  ));
 }
 
 function MovingStars({ stars, size, move, x, y }: { stars: Star[]; size: number; move: number } & Motion) {
@@ -146,12 +180,15 @@ const Stars = memo(function Stars({ stars, size }: { stars: Star[]; size: number
   ));
 });
 
+const GRADIENT = `${colors.backgroundTop} 0%, ${colors.backgroundMiddle} 48%, ${colors.background} 100%`;
+
 const styles = StyleSheet.create({
   sky: {
     overflow: 'hidden',
     backgroundColor: colors.background,
-    backgroundImage: `radial-gradient(120% 60% at 50% -5%, ${colors.backgroundTop} 0%, ${colors.backgroundMiddle} 48%, ${colors.background} 100%)`,
+    backgroundImage: `radial-gradient(120% 60% at 50% -5%, ${GRADIENT})`,
   },
+  strip: { position: 'absolute', left: 0, right: 0, backgroundColor: colors.background },
   haze: { position: 'absolute', transform: [{ rotate: '-56deg' }] },
   star: { position: 'absolute' },
 });

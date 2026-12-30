@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import { getAnswer, getMessages, getVoice, getWords } from '../utils/talk_api';
+
+jest.mock('../constants/config', () => ({
+  ENDPOINTS: { CHAT: '/chat', GET_CHAT: '/chat', TRANSCRIBE: '/transcribe', SYNTHESIZE: '/synthesize' },
+}));
+jest.mock('../utils/user_manager', () => ({ getOrCreateUserId: async () => ({ id: 'kari' }) }));
+jest.mock('expo-file-system', () => ({ File: class {} }));
+
+const mockFetch = jest.fn<typeof fetch>();
+const reply = (status: number, body: object = {}) => mockFetch.mockResolvedValue(
+  { ok: status < 400, status, json: async () => body } as Response,
+);
+const chat = { key: 'a', conversationId: null as number | null, article: null, lastUsed: 0 };
+
+beforeEach(() => {
+  mockFetch.mockReset();
+  globalThis.fetch = mockFetch as unknown as typeof fetch;
+});
+afterEach(() => { jest.useRealTimers(); });
+
+// Given a user in Snakk
+// When they say something
+// Then the backend is told that they are talking, so RoD keeps it short
+test('RoD knows that you are talking', async () => {
+  reply(200, { content: 'Hei!', translation: 'Hi!', conversation_id: 7 });
+
+  expect(await getAnswer(chat, 'Hei')).toEqual({ text: 'Hei!', translation: 'Hi!', conversationId: 7 });
+  expect(JSON.parse(mockFetch.mock.calls[0][1]!.body as string)).toMatchObject({
+    user_id: 'kari', message: 'Hei', talking: true, force_new: true,
+  });
+
+  await getAnswer({ ...chat, conversationId: 7 }, 'Hei');
+  expect(JSON.parse(mockFetch.mock.calls[1][1]!.body as string)).toMatchObject({ conversation_id: 7, force_new: false });
+});
+
+// Given a recording without words, or a chat that no longer exists
+// When the backend says so
+// Then it isn't treated as a broken connection
+test('nothing to hear and no such chat are not failures', async () => {
+  reply(422);
+  expect(await getWords('recording.m4a')).toBeNull();
+  reply(404);
+  expect(await getMessages(7)).toBeNull();
+});
+
+// Given the backend is down
+// When Snakk asks for something
+// Then it fails, and an error never looks like something RoD or the user said
+test.each([
+  ['the words', () => getWords('recording.m4a')], ['the answer', () => getAnswer(chat, 'Hei')],
+  ['the voice', () => getVoice('Hei')], ['the messages', () => getMessages(7)],
+])('asking for %s fails when the backend is down', async (_what, ask) => {
+  reply(502, { detail: 'Not working right now' });
+
+  await expect(ask()).rejects.toThrow('502');
+});
+
+// Given a backend that never answers
+// When 40 seconds have passed
+// Then Snakk gives up, because the buttons are hidden while RoD thinks
+test('RoD never thinks forever', async () => {
+  jest.useFakeTimers();
+  mockFetch.mockImplementation((_url, options) => new Promise((_resolve, reject) => {
+    options!.signal!.addEventListener('abort', () => reject(new Error('Gave up')));
+  }));
+  const failed = expect(getAnswer(chat, 'Hei')).rejects.toThrow('Gave up');
+
+  await jest.advanceTimersByTimeAsync(41_000);
+
+  await failed;
+});
