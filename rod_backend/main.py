@@ -4,13 +4,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Dict, Optional
 from pathlib import Path
-import aiofiles
 import uuid
 
 # Import our modules
 import src.services.db_service as db
 from src.services.textgen_service import get_rod_response
-from src.services.stt_service import speech_to_text
+from src.services.stt_service import speech_to_text, UnusableRecording
 from src.services.tts_service import text_to_speech
 from src.services.grammar_check_service import analyze_grammar
 from src.services.media_service import get_cached_news, refresh_news_background
@@ -175,22 +174,18 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
 @app.post("/transcribe")
 async def handle_transcription(audio_file: UploadFile = File(...)):
     """
-    Standard Whisper implementation. 
+    Turns a voice message into text. A failure gives an error status,
+    so the app never mistakes an error for something the user said.
     """
-    temp_path = Path(f"temp_{audio_file.filename}")
     try:
-        async with aiofiles.open(temp_path, 'wb') as out_file:
-            content = await audio_file.read()
-            await out_file.write(content)
-        
-        transcribed_text = await speech_to_text(temp_path)
-        return {"text": transcribed_text}
+        text = await speech_to_text(await audio_file.read(), audio_file.filename or "")
+    except UnusableRecording as e:
+        print(f"Unusable recording: {e}")
+        raise HTTPException(status_code=422, detail="Could not understand the recording")
     except Exception as e:
         print(f"Error during transcription: {e}")
-        return {"error": str(e)}
-    finally:
-        if temp_path.exists():
-            temp_path.unlink()
+        raise HTTPException(status_code=502, detail="Speech to text is not working right now")
+    return {"text": text}
 
 
 @app.post("/synthesize")
