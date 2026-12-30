@@ -20,6 +20,9 @@ export const colors = {
   menu: '#08090C',
   switchOff: '#2B2F37',
   line: 'rgba(255, 255, 255, 0.1)',
+  star: '#FFFFFF',
+  starLocked: '#A3A8B3',
+  mapRing: 'rgba(230, 234, 245, 0.06)',
   correction: '#F0BE90', // Only for corrections and mistakes
 };
 
