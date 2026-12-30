@@ -18,14 +18,14 @@ export function TwinklingStars({ label }: { /** What we are waiting for, read al
       {[0, 0.28, 0.56].map((delay) => (
         <Animated.View
           key={delay}
-          style={calm ? styles.calm : {
+          style={[styles.star, calm ? styles.calm : {
             animationName: twinkle,
             animationDuration: '1.7s',
             animationDelay: `${delay}s`,
             animationTimingFunction: 'ease-in-out',
             animationIterationCount: 'infinite',
             animationFillMode: 'backwards', // Dim from the start, also while a star waits for its turn
-          }}
+          }]}
         >
           <Star core={1.9} glow={13} />
         </Animated.View>
@@ -44,7 +44,8 @@ export function Loading({ label }: { label: string }) {
 }
 
 const styles = StyleSheet.create({
-  stars: { flexDirection: 'row', gap: -2 }, // The glows overlap a little, so the stars are 24 apart
+  stars: { flexDirection: 'row' },
+  star: { marginHorizontal: -1 }, // The glows overlap a little, so the stars are 24 apart. Phones ignore a negative gap
   calm: { opacity: 0.7 },
   middle: { alignItems: 'center', justifyContent: 'center', paddingTop: 40 },
 });

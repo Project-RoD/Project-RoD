@@ -43,6 +43,20 @@ test.each([[false, 3], [true, 0]])('with reduce motion %s, %s stars twinkle', as
   expect(screen.queryAll((e) => styleOf(e).opacity === 0.7)).toHaveLength(3 - moving);
 });
 
+// Given something that is loading
+// When the three stars are shown
+// Then they are 24 apart, as in the drawing. A phone ignores a gap below 0
+test('the stars are as close as they were drawn', async () => {
+  const [stars] = (await show(<Loading label="Henter nyhetene" />))
+    .queryAll((e) => e.props.accessibilityRole === 'progressbar');
+  const [star] = stars.queryAll((e) => styleOf(e).animationName !== undefined);
+  const [glow] = star.queryAll((e) => styleOf(e).backgroundImage !== undefined);
+  const { marginHorizontal = 0 } = styleOf(star);
+  const { gap = 0 } = styleOf(stars);
+
+  expect(styleOf(glow).width + 2 * marginHorizontal + Math.max(0, gap)).toBe(24);
+});
+
 // Given something that went wrong
 // When you tap the button
 // Then it does its job
