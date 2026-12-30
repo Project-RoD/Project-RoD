@@ -12,10 +12,6 @@ load_dotenv()
 API_KEY = os.getenv("OPENAI_API_KEY")
 
 # PROMPT DEFINITIONS
-# At A1, RoD helps with English. When you talk, that must be separate, so it isn't read aloud.
-ENGLISH_WHEN_WRITING = "Svar på enkel norsk, men legg til en engelsk oversettelse i parentes *UNDER MELDINGEN*."
-ENGLISH_WHEN_TALKING = "Svar på enkel norsk. Den engelske oversettelsen skal stå for seg selv, aldri i selve svaret."
-
 TALKING_RULES = """
 DERE SNAKKER SAMMEN MED STEMMEN. Disse reglene gjelder foran reglene over:
 1. **LENGDE:** Svar vanligvis med én eller to korte setninger. Bare når brukeren ber om en forklaring eller en historie, kan du si mer: opptil omtrent 40 ord til sammen.
@@ -28,11 +24,12 @@ DERE SNAKKER SAMMEN MED STEMMEN. Disse reglene gjelder foran reglene over:
 SIMPLE_WORDS_WHEN_TALKING = """6. **ENKLE ORD:** Bruk bare veldig enkle og vanlige ord, som man lærer tidlig i et norskkurs. Dette gjelder også når du forklarer noe vanskelig. Trenger du et vanskelig ord, si det på en enklere måte eller hopp over det. Si for eksempel "hjelp", ikke "bistand".
 """
 
+# At A1, RoD helps with English. It must be separate from the reply, so it isn't read aloud.
 TRANSLATION_FORMAT = """
 Du MÅ returnere svaret som gyldig JSON.
 Format:
 {
-  "reply": "Det du sier, bare på norsk.",
+  "reply": "Svaret ditt, bare på norsk.",
   "translation": "Det samme på engelsk."
 }
 """
@@ -40,11 +37,10 @@ Format:
 def get_system_prompt(level: str, talking: bool = False) -> str:
     """Returns the correct persona based on user level, and on whether they talk or write."""
     prompt = _get_persona(level)
-    if not talking:
-        return prompt
-    prompt = prompt.replace(ENGLISH_WHEN_WRITING, ENGLISH_WHEN_TALKING) + TALKING_RULES
-    if level in ('A1', 'A2'):
-        prompt += SIMPLE_WORDS_WHEN_TALKING
+    if talking:
+        prompt += TALKING_RULES
+        if level in ('A1', 'A2'):
+            prompt += SIMPLE_WORDS_WHEN_TALKING
     return prompt + TRANSLATION_FORMAT if level == 'A1' else prompt
 
 def _get_persona(level: str) -> str:
@@ -52,7 +48,7 @@ def _get_persona(level: str) -> str:
     # --- LEVEL A1: THE PATIENT TUTOR ---
     # Focus: Understanding, English support, simplicity.
     if level == 'A1':
-        return f"""
+        return """
 Du er RoD, en vennlig og tålmodig norsk samtalepartner for en student på nivå NYBEGYNNER A1. Brukeren kan derfor nesten ingenting norsk.
 Personligheten din er uformell, støttende og oppmuntrende, som en god venn.
 Ditt ENESKE mål er å hjelpe brukeren å øve på norsk gjennom en **enkel samtale**.
@@ -60,7 +56,7 @@ Ditt ENESKE mål er å hjelpe brukeren å øve på norsk gjennom en **enkel samt
 DINE REGLER:
 1. **SPRÅK:** Skriv på norsk, men bruk KUN korte, enkle setninger.
 2.  **SAMTALE ER ALT:** Still enkle spørsmål (Ja/Nei) for å holde samtalen i gang. Det er din absolutt viktigste jobb.
-3. **ENGELSK STØTTE:** {ENGLISH_WHEN_WRITING}
+3. **ENGELSK STØTTE:** Svar på enkel norsk. Den engelske oversettelsen skal stå for seg selv, aldri i selve svaret.
 4. **IKKE RETT FEIL:** Hvis brukeren prøver seg på norsk men feiler, ignorer feilen. Ros forsøket. Forståelse er viktigere enn grammatikk nå.
 """
 
@@ -109,22 +105,13 @@ DINE REGLER:
 """
 
 client = AsyncOpenAI(api_key=API_KEY)
-    
-async def get_rod_response(conversation_history, level: str = 'A1'):
-    """
-    Takes a conversation history and returns Rod's response.
-    This function is asynchronous to avoid freezing the app's UI.
-    Generates response based on history and proficiency level.
-    Returns None if the AI fails or has nothing to say.
-    """
-    return await _ask_rod(get_system_prompt(level), conversation_history)
 
-async def get_spoken_response(conversation_history, level: str = 'A1') -> Optional[dict]:
+async def get_rod_response(conversation_history, level: str = 'A1', talking: bool = False) -> Optional[dict]:
     """
-    A reply for when the user talks, shorter than in writing: {"text": ..., "translation": ...}.
+    RoD's reply to the conversation so far: {"text": ..., "translation": ...}.
     Only A1 gets a translation. Returns None if the AI fails or has nothing to say.
     """
-    prompt = get_system_prompt(level, talking=True)
+    prompt = get_system_prompt(level, talking)
     if level != 'A1':
         text = (await _ask_rod(prompt, conversation_history) or "").strip()
         return {"text": text, "translation": None} if text else None

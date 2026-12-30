@@ -1,18 +1,26 @@
+import sqlite3
+
+import pytest
+
+import src.services.db_service as db
 from src.services.textgen_service import get_system_prompt
+
+WRITE_OR_TALK = pytest.mark.parametrize("talking", [False, True], ids=["write", "talk"])
 
 
 # Given someone who has never used RoD
 # When they send "Hei"
 # Then they get RoD's reply, and both messages are saved
 def test_first_message_gets_a_reply_and_is_saved(app, rod):
+    app.choose_level("B1")
     rod.answer = "Hei! Hva heter du?"
 
     reply = app.chat("Hei")
 
     assert reply["content"] == "Hei! Hva heter du?"
     assert app.messages(reply["conversation_id"]) == [
-        {"role": "user", "content": "Hei"},
-        {"role": "assistant", "content": "Hei! Hva heter du?"},
+        {"role": "user", "content": "Hei", "translation": None},
+        {"role": "assistant", "content": "Hei! Hva heter du?", "translation": None},
     ]
 
 
@@ -91,42 +99,132 @@ def test_rod_remembers_the_article(app, rod):
     assert "Ny bro i Hamar" in second and "Broen åpner i mai." in second
 
 
-# Given OpenAI doesn't answer
-# When the user sends a message
-# Then they get a friendly message instead of a crash, and their own message is saved
-def test_ai_failure_gives_a_friendly_message(app, rod, checker):
-    rod.is_down = True
-    checker.is_down = True
+# Given a user on A1
+# When they write or talk to RoD
+# Then the translation comes on its own, and is still there when they open the chat again
+@WRITE_OR_TALK
+def test_a1_gets_a_separate_translation(app, rod, talking):
+    app.choose_level("A1")
+    rod.answer = "Så fint! Kjøpte du noe godt?"
+    rod.translation = "How nice! Did you buy anything good?"
 
-    reply = app.chat("Hei")
+    reply = app.send("Jeg var på butikken", talking=talking).json()
 
-    assert reply["content"].startswith("Beklager")
-    assert app.messages(reply["conversation_id"]) == [{"role": "user", "content": "Hei"}]
-
-
-# Given the AI answers with nothing at all
-# When the user sends a message
-# Then they get the same friendly message
-def test_an_empty_reply_gives_a_friendly_message(app, rod):
-    rod.answer = ""
-
-    reply = app.chat("Hei")
-
-    assert reply["content"].startswith("Beklager")
-
-
-# Given OpenAI was down for the last message
-# When it works again and the user sends another one
-# Then RoD sees both messages from the user, but not the error message
-def test_rod_never_sees_the_error_message(app, rod):
-    rod.is_down = True
-    failed = app.chat("Jeg heter Kari")
-    rod.is_down = False
-
-    app.chat("Er du der?", conversation_id=failed["conversation_id"])
-
-    instructions, *history = rod.requests[-1]
-    assert history == [
-        {"role": "user", "content": "Jeg heter Kari"},
-        {"role": "user", "content": "Er du der?"},
+    assert reply["content"] == "Så fint! Kjøpte du noe godt?"
+    assert reply["translation"] == "How nice! Did you buy anything good?"
+    assert app.messages(reply["conversation_id"]) == [
+        {"role": "user", "content": "Jeg var på butikken", "translation": None},
+        {"role": "assistant", "content": "Så fint! Kjøpte du noe godt?",
+         "translation": "How nice! Did you buy anything good?"},
     ]
+
+
+# Given a reply with a translation
+# When the user sends another message
+# Then neither RoD nor the grammar checker is sent the English, which would cost more
+def test_the_translation_is_only_for_the_user(app, rod, checker):
+    app.choose_level("A1")
+    rod.translation = "How nice!"
+    conversation = app.chat("Hei")["conversation_id"]
+
+    app.chat("Jeg heter Kari", conversation_id=conversation)
+
+    assert "How nice!" not in str(rod.requests)
+    assert "How nice!" not in str(checker.requests)
+
+
+# Given a user on A2 or higher
+# When they write or talk to RoD
+# Then there is no translation
+@WRITE_OR_TALK
+@pytest.mark.parametrize("level", ["A2", "B1"])
+def test_higher_levels_get_no_translation(app, rod, level, talking):
+    app.choose_level(level)
+    rod.answer = "Så fint! Kjøpte du noe godt?"
+
+    reply = app.send("Jeg var på butikken", talking=talking).json()
+
+    assert reply["content"] == "Så fint! Kjøpte du noe godt?"
+    assert reply["translation"] is None
+
+
+# Given the AI forgets the translation
+# When a user on A1 sends a message
+# Then they still get the reply
+def test_a_missing_translation_does_not_stop_the_reply(app, rod):
+    app.choose_level("A1")
+    rod.broken_answer = '{"reply": "Så fint!"}'
+
+    reply = app.chat("Hei")
+
+    assert (reply["content"], reply["translation"]) == ("Så fint!", None)
+
+
+# Given a database from before translations were saved
+# When the backend starts, also more than once
+# Then the old messages are still there, and new ones can be saved
+def test_an_older_database_still_works(app):
+    conversation = app.chat("Hei")["conversation_id"]
+    with sqlite3.connect(db.DB_FILE) as old:
+        old.execute("ALTER TABLE messages DROP COLUMN translation")
+    old.close()
+
+    db.init_db()
+    db.init_db()
+
+    app.chat("Jeg heter Kari", conversation_id=conversation)
+    messages = app.messages(conversation)
+    assert [message["content"] for message in messages if message["role"] == "user"] == ["Hei", "Jeg heter Kari"]
+    assert messages[1]["translation"] is None
+    assert messages[3]["translation"] == "Hi! How are you?"
+
+
+# Given the AI is down, says nothing or answers in the wrong format
+# When the user writes or talks to RoD
+# Then the app gets an error, not something that looks like RoD said it, and we don't pay for a grammar check
+@WRITE_OR_TALK
+@pytest.mark.parametrize("answer", [None, "", "Hei!", "[]", '{"reply": ""}', '{"reply": null}', '{"translation": "Hi"}'])
+def test_a_failed_reply_is_an_error(app, rod, checker, answer, talking):
+    app.choose_level("A1")
+    rod.is_down = answer is None
+    rod.broken_answer = answer
+
+    response = app.send("Hei", talking=talking)
+
+    assert response.status_code == 502
+    assert "content" not in response.json()
+    assert checker.requests == []
+
+
+# Given a reply that failed
+# When the user tries again
+# Then their message is saved once, not twice, and RoD sees it once
+@WRITE_OR_TALK
+def test_trying_again_does_not_repeat_the_message(app, rod, talking):
+    app.choose_level("B1")
+    conversation = app.chat("Hei")["conversation_id"]
+    before = app.messages(conversation)
+    rod.is_down = True
+    app.send("Jeg heter Kari", conversation_id=conversation, talking=talking)
+    assert app.messages(conversation) == before
+
+    rod.is_down = False
+    app.send("Jeg heter Kari", conversation_id=conversation, talking=talking)
+
+    said = [message["content"] for message in app.messages(conversation) if message["role"] == "user"]
+    assert said == ["Hei", "Jeg heter Kari"]
+    assert str(rod.requests[-1]).count("Jeg heter Kari") == 1
+
+
+# Given a new chat
+# When the very first reply fails
+# Then no empty chat is left in the list, and older chats are still there
+@WRITE_OR_TALK
+def test_a_failed_first_message_leaves_no_empty_chat(app, rod, talking):
+    app.choose_level("B1")
+    app.chat("Jeg liker fotball")
+    rod.is_down = True
+
+    app.send("Hei", new_chat=True, talking=talking)
+
+    assert [chat["title"] for chat in app.history()] == ["Jeg liker fotball"]
