@@ -3,6 +3,7 @@ import { router, Stack, useRouter } from 'expo-router';
 import { Image, Text, TouchableOpacity, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import { SkyMotionProvider } from '../components/Sky';
 import { API_BASE_URL } from '../constants/config';
 import { fontFiles } from '../constants/theme';
 import { getOrCreateUserId } from '../utils/user_manager';
@@ -77,7 +78,7 @@ export default function RootLayout() {
   if (userStatus === 'failed') return <CouldNotLoadUser onRetry={loadUser} />;
 
   return (
-    <>
+    <SkyMotionProvider>
       <StatusBar style="dark" />
       <Stack>
         <Stack.Screen 
@@ -118,7 +119,7 @@ export default function RootLayout() {
           }}
         />
       </Stack>
-    </>
+    </SkyMotionProvider>
   );
 }
 

@@ -1,0 +1,130 @@
+import { createContext, memo, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import Animated, {
+  SensorType, SharedValue, useAnimatedReaction, useAnimatedSensor, useAnimatedStyle, useFrameCallback,
+  useReducedMotion, useSharedValue,
+} from 'react-native-reanimated';
+import { colors } from '../constants/theme';
+import { DRAWN, layers, moveCloser, placeStars, Star, tiltFromGravity } from '../utils/sky';
+
+type Motion = { x: SharedValue<number>; y: SharedValue<number> };
+
+const SkyMotion = createContext<(Motion & { watch: () => () => void }) | null>(null);
+
+/**
+ * Goes around the whole app, so the sky doesn't jump when you go to another screen.
+ * The motion sensor is only on while a sky is showing, and never when the phone is set to reduce motion.
+ */
+export function SkyMotionProvider({ children }: { children: ReactNode }) {
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const calm = useReducedMotion();
+  const [watchers, setWatchers] = useState(0);
+
+  const watch = useCallback(() => {
+    setWatchers((n) => n + 1);
+    return () => setWatchers((n) => n - 1);
+  }, []);
+  const motion = useMemo(() => ({ x, y, watch }), [x, y, watch]);
+
+  return (
+    <SkyMotion value={motion}>
+      {children}
+      {watchers > 0 && !calm && <FollowPhone x={x} y={y} />}
+    </SkyMotion>
+  );
+}
+
+// Follows the phone's tilt, with a very slow drift on top
+function FollowPhone({ x, y }: Motion) {
+  const gravity = useAnimatedSensor(SensorType.GRAVITY, { interval: 16 }).sensor;
+  useFrameCallback(({ timestamp, timeSincePreviousFrame }) => {
+    const tilt = tiltFromGravity(gravity.get());
+    const ms = timeSincePreviousFrame ?? 16;
+    x.set(moveCloser(x.get(), tilt.x + Math.sin(timestamp / 4200) * 0.35, ms));
+    y.set(moveCloser(y.get(), tilt.y + Math.cos(timestamp / 5300) * 0.35, ms));
+  });
+  return null;
+}
+
+type SkyProps = {
+  /** 1 when talking, 0.3 to 0.5 on screens with lists */
+  brightness?: number;
+  /** Height of the text at the bottom of the screen. No bright stars there */
+  clearBottom?: number;
+};
+
+/** The night sky. Put it first on a screen, behind everything else. */
+export function Sky({ brightness = 1, clearBottom = 0 }: SkyProps) {
+  const { width, height } = useWindowDimensions();
+  const motion = useContext(SkyMotion);
+  if (!motion) throw new Error('Sky needs SkyMotionProvider around the app');
+  const { x: phoneX, y: phoneY, watch } = motion;
+  const isFocused = useIsFocused();
+  useEffect(() => (isFocused ? watch() : undefined), [isFocused, watch]);
+
+  // A sky on a screen you can't see stands still, so it costs nothing
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  useAnimatedReaction(
+    () => (isFocused ? { x: phoneX.get(), y: phoneY.get() } : null),
+    (now) => {
+      if (!now) return;
+      x.set(now.x);
+      y.set(now.y);
+    },
+    [isFocused],
+  );
+
+  const stars = useMemo(() => {
+    const place = (name: keyof typeof layers) => placeStars(name, { width, height }, brightness, clearBottom);
+    return { far: place('far'), middle: place('middle'), near: place('near') };
+  }, [width, height, brightness, clearBottom]);
+
+  const scale = Math.max(width / DRAWN.width, height / DRAWN.height);
+  const haze = `rgba(196, 206, 230, ${0.055 * brightness})`;
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.sky]} pointerEvents="none" aria-hidden>
+      <View
+        style={[styles.haze, {
+          left: -130 * scale, top: 270 * scale, width: 650 * scale, height: 170 * scale,
+          backgroundImage: `radial-gradient(50% 50% at 50% 50%, ${haze}, rgba(196, 206, 230, 0))`,
+        }]}
+      />
+      <MovingStars stars={stars.far} size={layers.far.size} move={layers.far.move} x={x} y={y} />
+      <MovingStars stars={stars.middle} size={layers.middle.size} move={layers.middle.move} x={x} y={y} />
+      <MovingStars stars={stars.near} size={layers.near.size} move={layers.near.move} x={x} y={y} />
+    </View>
+  );
+}
+
+function MovingStars({ stars, size, move, x, y }: { stars: Star[]; size: number; move: number } & Motion) {
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.get() * move }, { translateY: y.get() * move }],
+  }));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]}>
+      <Stars stars={stars} size={size} />
+    </Animated.View>
+  );
+}
+
+const Stars = memo(function Stars({ stars, size }: { stars: Star[]; size: number }) {
+  return stars.map(({ left, top, color }) => (
+    <View
+      key={`${left} ${top}`}
+      style={[styles.star, { left, top, width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}
+    />
+  ));
+});
+
+const styles = StyleSheet.create({
+  sky: {
+    overflow: 'hidden',
+    backgroundColor: colors.background,
+    backgroundImage: `radial-gradient(120% 60% at 50% -5%, ${colors.backgroundTop} 0%, ${colors.backgroundMiddle} 48%, ${colors.background} 100%)`,
+  },
+  haze: { position: 'absolute', transform: [{ rotate: '-56deg' }] },
+  star: { position: 'absolute' },
+});

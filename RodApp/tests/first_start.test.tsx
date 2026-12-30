@@ -8,6 +8,7 @@ jest.mock('../utils/user_manager', () => ({
   getOrCreateUserId: async () => ({ id: 'someone', isNew: mockUser.isNew }),
 }));
 jest.mock('../constants/config', () => ({ API_BASE_URL: 'http://localhost' }));
+jest.mock('../components/Sky', () => ({ SkyMotionProvider: ({ children }: { children: unknown }) => children }));
 
 // The font: still loading, loaded or failed
 let mockSetFont: (font: [boolean, Error | null]) => void;
