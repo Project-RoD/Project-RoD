@@ -1,9 +1,10 @@
+import base64
 import os
 from dotenv import load_dotenv
 from elevenlabs.client import AsyncElevenLabs
-from elevenlabs import save
 import asyncio
 from pathlib import Path
+from typing import Dict, List, Optional
 
 load_dotenv()
 API_KEY = os.getenv("ELEVENLABS_API_KEY")
@@ -21,38 +22,49 @@ ROD_VOICE = VOICES["male"]
 AUDIO_OUTPUT_DIR = Path.cwd() / "src" / "assets" / "audio"
 AUDIO_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-def _save_audio_sync(audio_bytes: bytes, output_path: str):
-    """Synchronous function to save bytes to a file."""
-    try:
-        save(audio_bytes, output_path)
-    except Exception as e:
-        print(f"Error saving audio file: {e}")
+def get_word_times(alignment) -> List[Dict]:
+    """
+    Turns the time of each letter into the time of each word, in seconds,
+    so the app can light up the words as they are spoken.
+    """
+    words = []
+    if not alignment:
+        return words # The voice still works, only without times
 
-async def text_to_speech(chat_text: str, filename="output.mp3"):
+    in_word = False
+    letters = zip(alignment.characters, alignment.character_start_times_seconds, alignment.character_end_times_seconds)
+    for letter, start, end in letters:
+        if letter.isspace():
+            in_word = False
+        elif in_word:
+            words[-1]["text"] += letter
+            words[-1]["end"] = end
+        else:
+            words.append({"text": letter, "start": start, "end": end})
+            in_word = True
+    return words
+
+async def text_to_speech(chat_text: str, filename="output.mp3") -> Optional[List[Dict]]:
     """
     Asynchronously converts text to speech using ElevenLabs and saves it.
-    Returns the Path to the saved file.
+    Returns the time of each word, or None if there is no sound to play.
     """
     print("Generating speech...")
     try:
-        audio_stream = client.text_to_speech.convert(
+        speech = await client.text_to_speech.convert_with_timestamps(
             voice_id=ROD_VOICE,
             model_id="eleven_flash_v2_5",
             text=chat_text,
             output_format="mp3_44100_128"
         )
-        
-        # Iterate over the stream to collect the bytes
-        audio_bytes = b""
-        async for chunk in audio_stream:
-            audio_bytes += chunk
+        audio = base64.b64decode(speech.audio_base_64)
+        if not audio:
+            raise ValueError("The sound is empty")
 
         output_path = AUDIO_OUTPUT_DIR / filename
-        
-        await asyncio.to_thread(_save_audio_sync, audio_bytes, str(output_path))
-        
+        await asyncio.to_thread(output_path.write_bytes, audio)
         print(f"Audio saved to {output_path}")
-        return output_path
+        return get_word_times(speech.alignment)
     except Exception as e:
-        print(f"ElevenLabs API error: {e}")
+        print(f"Could not make speech: {e}")
         return None

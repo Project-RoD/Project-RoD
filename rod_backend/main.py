@@ -8,7 +8,7 @@ import uuid
 
 # Import our modules
 import src.services.db_service as db
-from src.services.textgen_service import get_rod_response
+from src.services.textgen_service import get_rod_response, get_spoken_response
 from src.services.stt_service import speech_to_text, UnusableRecording
 from src.services.tts_service import text_to_speech
 from src.services.grammar_check_service import analyze_grammar
@@ -27,6 +27,7 @@ class UserMessage(BaseModel):
     conversation_id: Optional[int] = None
     context_data: Optional[dict] = None
     force_new: bool = False
+    talking: bool = False # Short answers, and a separate translation at A1
 
 class SynthesisRequest(BaseModel):
     text: str
@@ -166,7 +167,15 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
     # 5. Generate Response
     user_level = db.get_user_level(user_id)
     print(f"Generating response for level: {user_level}")
-    response_text = await get_rod_response(history_dicts, level=user_level)
+    translation = None
+    if request.talking:
+        spoken = await get_spoken_response(history_dicts, level=user_level)
+        if not spoken:
+            db.take_back_message(msg_id)
+            raise HTTPException(status_code=502, detail="RoD can't answer right now")
+        response_text, translation = spoken["text"], spoken["translation"]
+    else:
+        response_text = await get_rod_response(history_dicts, level=user_level)
 
     # Without a reply, the grammar check has no clue to what the user meant, so skip it
     if not response_text:
@@ -194,6 +203,7 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
     return {
         "role": "assistant", 
         "content": response_text, 
+        "translation": translation,
         "conversation_id": conversation_id 
     }
 
@@ -218,16 +228,14 @@ async def handle_transcription(audio_file: UploadFile = File(...)):
 @app.post("/synthesize")
 async def handle_synthesis(request: SynthesisRequest, req: Request):
     """
-    Standard ElevenLabs implementation.
+    Reads a text aloud. Returns where the sound is, and when each word is spoken.
     """
     filename = f"{uuid.uuid4()}.mp3"
-    audio_path = await text_to_speech(request.text, filename=filename)
-    
-    if audio_path:
-        file_url = f"{req.base_url}audio/{filename}"
-        return {"url": file_url}
-    else:
+    words = await text_to_speech(request.text, filename=filename)
+
+    if words is None:
         raise HTTPException(status_code=500, detail="Failed to generate audio")
+    return {"url": f"{req.base_url}audio/{filename}", "words": words}
     
 @app.get("/chat/{conversation_id}")
 async def get_conversation_messages(conversation_id: int, user_id: str):
