@@ -147,7 +147,7 @@ function Word({ text, look, color, state }: WordProps) {
       <Animated.Text
         allowFontScaling={false}
         style={[
-          look, styles.word, { color },
+          look, { color, transitionProperty: 'color', transitionDuration: '0.9s' },
           state === 'waits' && styles.hidden,
           state === 'lightsUp' && { animationName: appear, ...once },
         ]}
@@ -171,7 +171,6 @@ const GLOW_ROOM = 30;
 const styles = StyleSheet.create({
   line: { position: 'absolute', left: 0, top: 0, transformOrigin: 'top left' },
   words: { flexDirection: 'row', flexWrap: 'wrap' },
-  word: { transitionProperty: 'color', transitionDuration: '0.9s' },
   hidden: { opacity: 0 },
   glow: {
     position: 'absolute', left: -GLOW_ROOM, right: -GLOW_ROOM - 5, top: -GLOW_ROOM, padding: GLOW_ROOM,

@@ -108,7 +108,9 @@ function Conversation({ talk, level }: ConversationProps) {
         <Animated.Text
           accessibilityLanguage="en"
           onLayout={(e) => setTranslationHeight(e.nativeEvent.layout.height)}
-          style={[type.body, styles.translation, { top: newestEnds + 16, opacity: ready ? 1 : 0 }]}
+          style={[type.body, styles.translation, {
+            top: newestEnds + 16, opacity: ready ? 1 : 0, transitionProperty: 'opacity', transitionDuration: '0.6s',
+          }]}
         >
           {translation}
         </Animated.Text>
@@ -181,10 +183,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   title: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   titleText: { color: colors.textSoft },
-  translation: {
-    position: 'absolute', left: 30, right: 40, color: colors.textSoft,
-    transitionProperty: 'opacity', transitionDuration: '0.6s',
-  },
+  translation: { position: 'absolute', left: 30, right: 40, color: colors.textSoft },
   stars: { position: 'absolute' },
   rodSide: { left: 32 },
   yourSide: { right: 20 },
