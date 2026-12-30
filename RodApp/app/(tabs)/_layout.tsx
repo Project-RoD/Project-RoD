@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs, useRouter } from 'expo-router';
-import { ColorValue, Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { AppState, ColorValue, Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { DeviceEventEmitter } from 'react-native';
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
@@ -34,9 +34,15 @@ function StreakCounter() {
       fetchStreak();
     });
 
-    // 3. Cleanup: Turn off the radio when this component dies
+    // 3. Fetch again when the user comes back to the app, because it may be another day
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') fetchStreak();
+    });
+
+    // 4. Cleanup: Turn off the radio when this component dies
     return () => {
       subscription.remove();
+      appState.remove();
     };
   }, []);
 
