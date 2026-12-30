@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import { ENDPOINTS } from '../constants/config';
 import { getOrCreateUserId } from '../utils/user_manager';
 
@@ -75,7 +76,7 @@ export default function ProfileScreen() {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>App Info</Text>
-        <Text style={styles.infoText}>Rod Beta v0.7</Text>
+        <Text style={styles.infoText}>RoD Beta v{Constants.expoConfig?.version}</Text>
 
       </View>
     </SafeAreaView>
