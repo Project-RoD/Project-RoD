@@ -2,6 +2,7 @@ import React from 'react';
 import { Tabs, useRouter } from 'expo-router';
 import { AppState, ColorValue, Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { DeviceEventEmitter } from 'react-native';
+import { Icon } from '../../components/Icon';
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
 import { useState, useEffect } from 'react';
@@ -162,6 +163,14 @@ export default function TabLayout() {
               color={color}
             />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: 'Kart',
+          headerShown: false,
+          tabBarIcon: ({ color }) => <Icon name="map" size={28} color={color} />,
         }}
       />
       <Tabs.Screen

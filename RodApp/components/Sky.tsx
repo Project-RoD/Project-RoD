@@ -1,6 +1,7 @@
 import { createContext, memo, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import Animated, {
   SensorType, SharedValue, useAnimatedReaction, useAnimatedSensor, useAnimatedStyle, useFrameCallback,
   useReducedMotion, useSharedValue,
@@ -48,23 +49,14 @@ function FollowPhone({ x, y }: Motion) {
   return null;
 }
 
-type SkyProps = {
-  /** 1 when talking, 0.3 to 0.5 on screens with lists */
-  brightness?: number;
-  /** Height of the text at the bottom of the screen. No bright stars there */
-  clearBottom?: number;
-};
-
-/** The night sky. Put it first on a screen, behind everything else. */
-export function Sky({ brightness = 1, clearBottom = 0 }: SkyProps) {
-  const { width, height } = useWindowDimensions();
+/** How far the phone is tilted. On a screen you can't see it stands still, so it costs nothing. */
+function useTilt(): Motion {
   const motion = useContext(SkyMotion);
-  if (!motion) throw new Error('Sky needs SkyMotionProvider around the app');
+  if (!motion) throw new Error('The sky needs SkyMotionProvider around the app');
   const { x: phoneX, y: phoneY, watch } = motion;
   const isFocused = useIsFocused();
   useEffect(() => (isFocused ? watch() : undefined), [isFocused, watch]);
 
-  // A sky on a screen you can't see stands still, so it costs nothing
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   useAnimatedReaction(
@@ -76,6 +68,40 @@ export function Sky({ brightness = 1, clearBottom = 0 }: SkyProps) {
     },
     [isFocused],
   );
+  return { x, y };
+}
+
+type FloatingProps = {
+  /** How far it moves when the phone is tilted. The nearest stars move 12 */
+  move: number;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+};
+
+/** Something that moves with the sky. */
+export function Floating({ move, style, children }: FloatingProps) {
+  const { x, y } = useTilt();
+  const moving = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.get() * move }, { translateY: y.get() * move }],
+  }));
+  return <Animated.View style={[style, moving]}>{children}</Animated.View>;
+}
+
+type SkyProps = {
+  /** 1 when talking, 0.3 to 0.5 on screens with lists */
+  brightness?: number;
+  /** Height of the text at the bottom of the screen. No bright stars there */
+  clearBottom?: number;
+};
+
+/**
+ * The night sky. Put it first on a screen, behind everything else.
+ * It also makes the clock and battery at the top of the phone light, but only while the screen is showing.
+ */
+export function Sky({ brightness = 1, clearBottom = 0 }: SkyProps) {
+  const { width, height } = useWindowDimensions();
+  const isFocused = useIsFocused();
+  const { x, y } = useTilt();
 
   const stars = useMemo(() => {
     const place = (name: keyof typeof layers) => placeStars(name, { width, height }, brightness, clearBottom);
@@ -86,6 +112,7 @@ export function Sky({ brightness = 1, clearBottom = 0 }: SkyProps) {
   const haze = `rgba(196, 206, 230, ${0.055 * brightness})`;
   return (
     <View style={[StyleSheet.absoluteFill, styles.sky]} pointerEvents="none" aria-hidden>
+      {isFocused && <StatusBar style="light" />}
       <View
         style={[styles.haze, {
           left: -130 * scale, top: 270 * scale, width: 650 * scale, height: 170 * scale,
