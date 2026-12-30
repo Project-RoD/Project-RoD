@@ -108,7 +108,7 @@ export function useWriting({ greeting, articleQuestion, onAnswer }: Options) {
     deliver({ key: newKey(), text });
   };
 
-  const sendAgain = ({ key, text }: WrittenMessage) => {
+  const deliverAgain = ({ key, text }: WrittenMessage) => {
     if (canSend) deliver({ key, text });
   };
 
@@ -118,13 +118,15 @@ export function useWriting({ greeting, articleQuestion, onAnswer }: Options) {
     if (current.key !== shown.current?.key) load();
   };
 
-  const latest = useRef(openIfChanged);
-  useEffect(() => { latest.current = openIfChanged; });
+  const latest = useRef({ openIfChanged, deliverAgain });
+  useEffect(() => { latest.current = { openIfChanged, deliverAgain }; });
+  // Always the same function, so the messages aren't drawn again for every letter you type
+  const sendAgain = useCallback((message: WrittenMessage) => latest.current.deliverAgain(message), []);
   useFocusEffect(
     useCallback(() => {
-      latest.current();
+      latest.current.openIfChanged();
       const app = AppState.addEventListener('change', (state) => {
-        if (state === 'active') latest.current();
+        if (state === 'active') latest.current.openIfChanged();
       });
       return () => app.remove();
     }, []),

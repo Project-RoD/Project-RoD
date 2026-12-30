@@ -35,10 +35,6 @@ export default function WriteScreen() {
     voice.stop();
     writing.send();
   };
-  const openChats = () => {
-    voice.stop();
-    router.push('/history');
-  };
 
   // The list is upside down, so it starts at the newest message and stays there when the keyboard opens
   const newestFirst: (WrittenMessage | typeof WAITING)[] = [...messages].reverse();
@@ -48,7 +44,7 @@ export default function WriteScreen() {
     <View style={styles.screen}>
       <Sky brightness={0.4} />
       <TopBar onBack={leaveConversation} title={<VoiceSwitch isOn={voice.isOn} onPress={voice.toggle} />}>
-        <IconButton icon="list" label={write.chats} onPress={openChats} />
+        <IconButton icon="list" label={write.chats} onPress={() => router.push('/history')} />
         <IconButton icon="lightbulb" label={write.corrections} onPress={() => setCorrectionsAreOpen(true)} />
       </TopBar>
 

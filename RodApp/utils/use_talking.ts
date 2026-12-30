@@ -7,7 +7,7 @@ import type { CurrentChat } from './current_chat';
 import { toWords } from './floating_words';
 import { listen, startListening } from './listening';
 import { readAloud, wait } from './read_aloud';
-import { askRod, openConversation } from './sending';
+import { askRod, forgetNotSent, openConversation } from './sending';
 import { getVoice, getWords } from './talk_api';
 
 export type Message = {
@@ -63,6 +63,7 @@ export function useTalking({ greeting, onLevel }: Options) {
   const measuring = useRef<ReturnType<typeof setInterval>>(undefined);
   const stopVoice = useRef<(() => void) | null>(null);
   const sendAgain = useRef<(() => void) | null>(null);
+  const notSentKey = useRef<string | null>(null); // The message on the screen that wasn't sent
 
   const setPhase = (next: Phase) => {
     now.current = next;
@@ -182,6 +183,8 @@ export function useTalking({ greeting, onLevel }: Options) {
     const message = { key: newKey(), you: true, text };
     // Say something new instead of trying again, and the message that wasn't sent goes away
     setMessages((before) => [...before.filter((old) => !old.notSent), message]);
+    if (notSentKey.current) forgetNotSent(chat.current!, notSentKey.current);
+    notSentKey.current = null;
     setWordsShown(0);
     setPhase('yourWords');
     await sendMessage(message, lightUp(text));
@@ -223,6 +226,7 @@ export function useTalking({ greeting, onLevel }: Options) {
       await wordsAreShown;
       if (!isOpen.current) return;
       markNotSent(message.key, true);
+      notSentKey.current = message.key;
       notSent(() => {
         markNotSent(message.key, false);
         setPhase('thinking');

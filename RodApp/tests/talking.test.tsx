@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act } from 'react';
 import { createRoot } from 'test-renderer';
+import { keptFor } from '../utils/sending';
 import { useTalking } from '../utils/use_talking';
 import type { Answer, SavedMessage, Voice } from '../utils/talk_api';
 
@@ -272,13 +273,16 @@ test('a message that was not sent can be sent again', async () => {
 
 // Given a message that wasn't sent
 // When the user says something new instead
-// Then the old one goes away, because RoD never heard it
+// Then the old one goes away, because RoD never heard it. It isn't in Skriv anymore either
 test('you can say something new instead of trying again', async () => {
+  mockChat.key = 'something new';
   mockApi.getAnswer.mockRejectedValueOnce(new Error('No connection'));
   await open();
   await tap();
   await act(async () => { talk.finish(); });
   await wait(5000);
+  const inSkriv = () => keptFor(mockChat).notSent.map((message) => message.text);
+  expect(inSkriv()).toEqual(['Jeg var ute']);
 
   mockApi.getWords.mockResolvedValue('Jeg var hjemme');
   await tap();
@@ -286,6 +290,7 @@ test('you can say something new instead of trying again', async () => {
   await wait(10_000);
 
   expect(texts()).toEqual(['Hei!', 'Jeg var hjemme', 'Så fint! Hvor?']);
+  expect(inSkriv()).toEqual([]);
 });
 
 // Given no connection when the recording is sent

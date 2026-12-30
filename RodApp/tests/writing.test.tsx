@@ -213,14 +213,30 @@ test('switching while RoD answers', async () => {
 });
 
 // Given something said in Snakk, which didn't get through
-// When Skriv opens
-// Then it isn't shown there, because Snakk has its own way to try again
-test('Snakk keeps its own messages that were not sent', async () => {
+// When the user switches to Skriv
+// Then it is there, and can be sent again
+test('something said in Snakk that was not sent is there in Skriv', async () => {
   mockApi.getAnswer.mockRejectedValueOnce(new Error('No connection'));
-  await expect(askRod(await getCurrentChat(), { key: 'said', text: 'Hei' }, { talking: true })).rejects.toThrow();
+  await expect(askRod(await getCurrentChat(), { key: 'said', text: 'Jeg var ute' }, { talking: true })).rejects.toThrow();
   await open();
+  expect(texts()).toEqual(['Hei!', 'Jeg var ute']);
+  expect(notSent()).toEqual(['Jeg var ute']);
 
-  expect(texts()).toEqual(['Hei!']);
+  await act(async () => { skriv.sendAgain(skriv.messages[1]); });
+  expect(texts()).toEqual(['Hei!', 'Jeg var ute', 'Så fint!']);
+  expect(notSent()).toEqual([]);
+});
+
+// Given messages on the screen
+// When the user types
+// Then the messages get the same function to send again, or all of them are drawn again for every letter
+test('typing does not draw the messages again', async () => {
+  await open();
+  const { sendAgain, messages } = skriv;
+  await type('H');
+
+  expect(skriv.sendAgain).toBe(sendAgain);
+  expect(skriv.messages).toBe(messages);
 });
 
 // Given a chat with old messages

@@ -11,7 +11,7 @@ type Kept = {
   chat: Pick<CurrentChat, 'key' | 'conversationId'>;
   /** Written, but not sent yet */
   draft: string;
-  /** Messages from Skriv that didn't get through. Snakk only shows its own */
+  /** Messages that didn't get through, both written and spoken */
   notSent: NotSent[];
   /** Finished when RoD has answered, or when it failed */
   sending: Promise<unknown> | null;
@@ -30,7 +30,7 @@ export function keptFor(chat: Kept['chat']): Kept {
 export function askRod(chat: CurrentChat, message: NotSent, { talking }: { talking: boolean }): Promise<Answer> {
   const mine = keptFor(chat);
   const ask = async () => {
-    mine.notSent = mine.notSent.filter(({ key }) => key !== message.key);
+    forgetNotSent(chat, message.key);
     try {
       const answer = await getAnswer(chat, message.text, talking);
       keptFor({ key: chat.key, conversationId: answer.conversationId });
@@ -38,13 +38,18 @@ export function askRod(chat: CurrentChat, message: NotSent, { talking }: { talki
       DeviceEventEmitter.emit('streakUpdate');
       return answer;
     } catch (e) {
-      if (!talking) mine.notSent.push(message);
+      mine.notSent.push({ key: message.key, text: message.text });
       throw e;
     }
   };
   const answer = ask();
   mine.sending = answer.catch(() => {});
   return answer;
+}
+
+export function forgetNotSent(chat: CurrentChat, key: string) {
+  const mine = keptFor(chat);
+  mine.notSent = mine.notSent.filter((message) => message.key !== key);
 }
 
 /** The chat you are in, and what has been said. If RoD is still answering, it waits for that first. */

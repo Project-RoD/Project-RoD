@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { setAudioModeAsync } from 'expo-audio';
+import { useFocusEffect } from 'expo-router';
 import { readAloud } from './read_aloud';
 import { readItem, saveItem } from './storage';
 import { getVoice } from './talk_api';
@@ -11,6 +13,7 @@ export function useVoice() {
   const [isOn, setIsOn] = useState(false);
   const now = useRef(false); // The same as isOn, also between two renders
   const changed = useRef(false);
+  const isSeen = useRef(false); // False when another screen, such as the list of chats, is on top
   const turn = useRef(0); // Goes up when RoD must stop, or when there is something newer to read
   const stopSound = useRef<(() => void) | null>(null);
 
@@ -34,7 +37,7 @@ export function useVoice() {
 
   const read = async (text: string) => {
     stop();
-    if (!now.current) return;
+    if (!now.current || !isSeen.current || AppState.currentState !== 'active') return;
     const mine = turn.current;
     try {
       const voice = await getVoice(text);
@@ -46,13 +49,21 @@ export function useVoice() {
     }
   };
 
-  const stopAtTheEnd = useRef(stop);
+  const latestStop = useRef(stop);
+  useEffect(() => { latestStop.current = stop; });
+  useFocusEffect(
+    useCallback(() => {
+      isSeen.current = true;
+      return () => {
+        isSeen.current = false;
+        latestStop.current();
+      };
+    }, []),
+  );
   useEffect(() => {
-    const stopNow = stopAtTheEnd.current;
     readItem(VOICE_KEY)
       .then((saved) => { if (!changed.current) set(saved === 'on'); })
       .catch((e) => console.warn('Could not read the voice choice', e));
-    return () => stopNow();
   }, []);
 
   return { isOn, toggle, read, stop };
