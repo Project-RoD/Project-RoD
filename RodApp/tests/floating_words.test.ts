@@ -1,6 +1,8 @@
 import { expect, test } from '@jest/globals';
-import { talkingStyle } from '../constants/theme';
-import { Block, drag, NEWEST, placeMessages, Scroll, settle, Space } from '../utils/floating_words';
+import { colors, talkingStyle } from '../constants/theme';
+import {
+  Block, follow, fromLine, GLIDE, glideFrom, NEWEST, placeMessages, Scroll, Space, toLine,
+} from '../utils/floating_words';
 
 // Lists of messages start with the newest
 const message = (you: boolean, height = 94, right = 200, fontSize = 41): Block => ({ key: '', you, height, right, fontSize });
@@ -11,14 +13,14 @@ const ends = (blocks: Block[], scroll: Scroll, space = phone) => (
   placeMessages(blocks, space, scroll).map(({ top, scale }, age) => top + blocks[age].height * scale)
 );
 
-// Moves a finger, a little at a time as on a phone, and lets go
-function pull(blocks: Block[], from: Scroll, distance: number, space = phone, onMove = (_: Scroll) => {}) {
-  let now = from;
+// Moves a finger, a little at a time as on a phone, and lets go. speed: how fast it was when it let go
+function pull(blocks: Block[], from: Scroll, distance: number, speed = 0, onMove = (_: Scroll) => {}) {
+  let line = toLine(from, blocks, phone);
   for (let moved = 0; moved < Math.abs(distance); moved += 5) {
-    now = drag(now, 5 * Math.sign(distance), blocks, space);
-    onMove(now);
+    line = follow(line, 5 * Math.sign(distance), blocks, phone);
+    onMove(fromLine(line, blocks, phone));
   }
-  return settle(now, from, blocks, space);
+  return fromLine(glideFrom(line, { speed, moved: distance }, blocks, phone).target, blocks, phone);
 }
 
 // Given a conversation with short and long messages
@@ -81,16 +83,51 @@ test('letting go stops at a message', () => {
   expect(pull(chat, { age: 4, inside: 0 }, -3000)).toEqual(NEWEST);
 });
 
-// Given a very quick finger
-// When it passes several messages between two pictures on the screen
-// Then you get as far as with a slow finger
-test('a quick finger gets as far as a slow one', () => {
-  let slow = NEWEST;
-  for (let i = 0; i < 400; i++) slow = drag(slow, 1, chat, phone);
-  const quick = drag(NEWEST, 400, chat, phone);
+// Given someone who keeps pulling after the last message, at either end
+// When they pull the other way
+// Then the words follow at once
+test.each([1, -1])('pulling too far is not stored up (%s)', (way) => {
+  const tooFar = follow(0, way * 5000, chat, phone);
+  const back = follow(tooFar, way * -60, chat, phone);
 
-  expect(slow.age).toBeGreaterThan(2);
-  expect(Math.abs(quick.age - slow.age)).toBeLessThan(0.5);
+  expect(Math.abs(fromLine(back, chat, phone).age - fromLine(tooFar, chat, phone).age)).toBeGreaterThan(0.3);
+});
+
+// Given a long conversation
+// When you let go with some speed
+// Then the words glide on a few messages, further the faster you swipe, and never past the ends
+test('a swipe glides on', () => {
+  const long = Array.from({ length: 30 }, (_, i) => message(i % 2 === 0));
+  const swipe = (speed: number) => pull(long, { age: 10, inside: 0 }, 50 * Math.sign(speed), speed).age;
+
+  const glides = [400, 1000, 2000, 4000].map(swipe);
+  expect(glides).toEqual([...new Set(glides)].sort((a, b) => a - b));
+  expect(glides[0]).toBeGreaterThanOrEqual(11);
+  expect(glides[1]).toBeGreaterThanOrEqual(12);
+  expect(glides[3]).toBeLessThanOrEqual(20);
+  expect(swipe(-1000)).toBeLessThanOrEqual(8);
+  expect([swipe(20_000), swipe(-20_000)]).toEqual([29, 0]);
+});
+
+// Given a swipe that ends at a message, or at the end of the conversation
+// When the words slow down
+// Then they start with the speed of the finger, never bounce more than a little, and are still within 1.5 seconds
+test.each([
+  ['in the middle', 1500, 5], ['past the newest', -3000, 1], ['past the oldest', 3000, 28], ['slow', 30, 5],
+])('the glide is soft (%s)', (_name, speed, age) => {
+  const long = Array.from({ length: 30 }, (_, i) => message(i % 2 === 0));
+  const start = toLine({ age, inside: 0 }, long, phone) + 25;
+  const glide = glideFrom(start, { speed, moved: 25 * Math.sign(speed) }, long, phone);
+  if (_name === 'in the middle') expect(glide.speed).toBe(speed);
+
+  let [at, velocity, furthest] = [start, glide.speed, 0];
+  for (let ms = 0; ms < 1500; ms++) {
+    velocity += ((glide.target - at) * GLIDE.stiffness - velocity * GLIDE.damping) / 1000;
+    at += velocity / 1000;
+    furthest = Math.max(furthest, (at - glide.target) * Math.sign(speed));
+  }
+  expect(furthest).toBeLessThan(20);
+  expect(Math.abs(at - glide.target)).toBeLessThan(6);
 });
 
 // Given a message that is taller than the screen, between two short ones
@@ -113,16 +150,63 @@ test('a tall message can be read from start to end', () => {
 
   // From the older message you come to its first line, not to its last
   const oldest = { age: 2, inside: 0 };
-  expect(top(pull(blocks, oldest, -60))).toBeCloseTo(104);
+  expect(top(pull(blocks, oldest, -100))).toBeCloseTo(104);
 
   // All the way through, up and down
   for (const [from, distance] of [[NEWEST, 2000], [oldest, -2000]] as const) {
     let before = ends(blocks, from)[1];
-    pull(blocks, from, distance, phone, (now) => {
+    pull(blocks, from, distance, 0, (now) => {
       const after = ends(blocks, now)[1];
       expect(Math.abs(after - before)).toBeLessThan(20);
       before = after;
     });
+  }
+});
+
+// Given a message that is taller than the screen
+// When you swipe inside it
+// Then it glides on and stops where it stops, without jumping to another message
+test('a swipe also glides inside a tall message', () => {
+  const blocks = [message(false, 60), message(true, 1500, 270, 24), message(false, 60)];
+
+  const { age, inside } = pull(blocks, { age: 1, inside: 200 }, 100, 900);
+
+  expect(age).toBe(1);
+  expect(inside).toBeGreaterThan(400);
+  expect(inside).toBeLessThan(700);
+});
+
+// Given a place in the conversation
+// When it is turned into a place on the line and back
+// Then it is the same place
+test('the line knows where you are', () => {
+  const blocks = [message(false, 700), message(true), message(false, 900), message(true, 60)];
+  for (const place of [NEWEST, { age: 0, inside: 100 }, { age: 1, inside: 0 }, { age: 2, inside: 300 }, { age: 3, inside: 0 }]) {
+    const back = fromLine(toLine(place, blocks, phone), blocks, phone);
+    expect(back.age).toBeCloseTo(place.age);
+    expect(back.inside).toBeCloseTo(place.inside);
+  }
+  expect(fromLine(toLine({ age: 1.4, inside: 0 }, blocks, phone), blocks, phone).age).toBeCloseTo(1.4);
+});
+
+// Given messages from both
+// When they get dimmer
+// Then they have the colours from the drawing
+test('see-through words have the right colours on the dark sky', () => {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const sky = rgb(colors.backgroundMiddle);
+  const seen = ({ words, light }: { words: string[]; light: number[] }) => light.map((part, i) => (
+    rgb(words[Math.min(i, words.length - 1)]).map((color, n) => color * part + sky[n] * (1 - part))
+  ));
+  const drawn = {
+    talkRod: ['#FFFFFF', '#C6C9D1', '#A0A5AF', '#858A95'],
+    talkYou: ['#D9E7FF', '#AAB5C8', '#8B94A3', '#747C89'],
+  };
+
+  for (const who of ['talkRod', 'talkYou'] as const) {
+    seen(colors[who]).forEach((color, i) => color.forEach((value, n) => {
+      expect(Math.abs(value - rgb(drawn[who][i])[n])).toBeLessThan(3);
+    }));
   }
 });
 

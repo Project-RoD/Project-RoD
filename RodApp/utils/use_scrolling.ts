@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { PanGestureConfig, usePanGesture } from 'react-native-gesture-handler';
 import {
-  Easing, useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, withTiming,
+  cancelAnimation, Easing, useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { Block, drag, NEWEST, Place, placeMessages, Scroll, settle, Space } from './floating_words';
+import {
+  Block, follow, fromLine, GLIDE, glideFrom, NEWEST, Place, placeMessages, Scroll, settle, Space, toLine,
+} from './floating_words';
 
 type Layout = { blocks: Block[]; space: Space };
 type Places = Record<string, Place>;
@@ -24,6 +26,7 @@ function placesNow({ blocks, space }: Layout, scroll: Scroll, late: Places, part
       top: goal.top + from.top * part,
       scale: goal.scale + from.scale * part,
       depth: goal.depth + from.depth * part,
+      light: goal.light + from.light * part,
     };
   });
   return places;
@@ -33,63 +36,92 @@ function placesNow({ blocks, space }: Layout, scroll: Scroll, late: Places, part
 export function useScrolling(canScroll: boolean) {
   const calm = useReducedMotion();
   const layout = useSharedValue<Layout | null>(null);
-  const scroll = useSharedValue<Scroll>(NEWEST);
+  const line = useSharedValue(0); // How far you have scrolled
   const late = useSharedValue<Places>({});
   const part = useSharedValue(0);
-  const finger = useSharedValue<{ y: number; from: Scroll } | null>(null);
+  const finger = useSharedValue<{ y: number; moved: number; speed: number } | null>(null);
 
   const [view, setView] = useState({ big: 0, moved: false });
   const [cameFrom, setCameFrom] = useState(0);
 
+  const scroll = useDerivedValue(() => {
+    const now = layout.get();
+    return now ? fromLine(line.get(), now.blocks, now.space) : NEWEST;
+  });
   const places = useDerivedValue(() => {
     const now = layout.get();
     return now ? placesNow(now, scroll.get(), late.get(), part.get()) : {};
   });
 
-  // Everything glides from where it is to its new place. A new message starts in its own place, so it never slides over the others
-  const glideTo = useCallback((nextLayout: Layout, nextScroll: Scroll) => {
+  // Everything moves from where it is to its new place. A new message starts in its own place, so it never slides over the others
+  const moveTo = useCallback((next: Layout, toNewest: boolean) => {
     'worklet';
     const before = layout.get();
-    const seen = before && !calm ? placesNow(before, scroll.get(), late.get(), part.get()) : {};
-    const goals = placesNow(nextLayout, nextScroll, {}, 0);
+    const was = before ? fromLine(line.get(), before.blocks, before.space) : NEWEST;
+    const seen = before && !calm ? placesNow(before, was, late.get(), part.get()) : {};
+
+    // Stay at the same message. If its place on the line has changed, a glide has to stop there
+    const same = toLine(was, next.blocks, next.space);
+    if (toNewest) line.set(0);
+    else if (Math.abs(same - line.get()) > 0.5) {
+      line.set(finger.get() ? same : toLine(settle(was, 0, next.blocks, next.space), next.blocks, next.space));
+    }
+
+    const goals = placesNow(next, fromLine(line.get(), next.blocks, next.space), {}, 0);
     const nextLate: Places = {};
     for (const key in goals) {
       const [old, goal] = [seen[key], goals[key]];
       if (old) {
         nextLate[key] = {
-          left: old.left - goal.left, top: old.top - goal.top, scale: old.scale - goal.scale, depth: old.depth - goal.depth,
+          left: old.left - goal.left,
+          top: old.top - goal.top,
+          scale: old.scale - goal.scale,
+          depth: old.depth - goal.depth,
+          light: old.light - goal.light,
         };
       }
     }
-    layout.set(nextLayout);
-    scroll.set(nextScroll);
+    layout.set(next);
     late.set(nextLate);
     part.set(1);
     part.set(withTiming(0, SLIDE));
-  }, [calm, layout, scroll, late, part]);
+  }, [calm, layout, line, late, part, finger]);
 
   // The same object every time, so the pull isn't set up again each time you pass a message
   const pull = useMemo((): PanGestureConfig => ({
     enabled: canScroll,
     activeOffsetY: [-START_AFTER, START_AFTER],
+    onBegin: (e) => {
+      'worklet';
+      cancelAnimation(line); // A finger stops the glide
+      finger.set({ y: e.absoluteY, moved: 0, speed: 0 });
+    },
     onActivate: (e) => {
       'worklet';
-      finger.set({ y: e.absoluteY, from: scroll.get() });
+      finger.set({ y: e.absoluteY, moved: 0, speed: 0 });
     },
     onUpdate: (e) => {
       'worklet';
       const [now, last] = [layout.get(), finger.get()];
       if (!now || !last) return;
-      scroll.set(drag(scroll.get(), e.absoluteY - last.y, now.blocks, now.space));
-      finger.set({ ...last, y: e.absoluteY });
+      const down = e.absoluteY - last.y;
+      line.set(follow(line.get(), down, now.blocks, now.space));
+      finger.set({ y: e.absoluteY, moved: last.moved + down, speed: 0 });
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const last = finger.get();
+      if (last && !calm && !e.canceled) finger.set({ ...last, speed: e.velocityY });
     },
     onFinalize: () => {
       'worklet';
       const [now, last] = [layout.get(), finger.get()];
       finger.set(null);
-      if (now && last && !now.space.waiting) glideTo(now, settle(scroll.get(), last.from, now.blocks, now.space));
+      if (!now || !last || now.space.waiting) return;
+      const { target, speed } = glideFrom(line.get(), last, now.blocks, now.space);
+      if (target !== line.get()) line.set(withSpring(target, { ...GLIDE, velocity: speed }));
     },
-  }), [canScroll, glideTo, layout, scroll, finger]);
+  }), [canScroll, calm, layout, line, finger]);
   const gesture = usePanGesture(pull);
 
   // The colours and the buttons only need to know when you pass a message
@@ -107,7 +139,7 @@ export function useScrolling(canScroll: boolean) {
   const show = (next: Layout) => {
     scheduleOnUI(() => {
       'worklet';
-      glideTo(next, next.space.waiting ? NEWEST : scroll.get());
+      moveTo(next, next.space.waiting);
     });
   };
 
@@ -116,7 +148,7 @@ export function useScrolling(canScroll: boolean) {
     scheduleOnUI(() => {
       'worklet';
       const now = layout.get();
-      if (now) glideTo(now, NEWEST);
+      if (now) moveTo(now, true);
     });
   };
 

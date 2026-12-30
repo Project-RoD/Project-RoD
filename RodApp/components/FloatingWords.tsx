@@ -1,6 +1,6 @@
-import { ComponentRef, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ComponentRef, memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { useTexts } from '../constants/texts';
 import { colors, talkingStyle } from '../constants/theme';
 import { Block, maxWidth, Space, step, toWords } from '../utils/floating_words';
@@ -41,9 +41,9 @@ export function FloatingWords({ messages, wordsShown, space, scrolling }: Floati
     // eslint-disable-next-line react-hooks/exhaustive-deps -- show is a new function every time, but always does the same
   }, [blocks, screenWidth, top, bottom, lift, waiting]);
 
-  const onSize = (key: string, { height, right }: Size) => setSizes((before) => (
+  const onSize = useCallback((key: string, { height, right }: Size) => setSizes((before) => (
     before[key]?.height === height && before[key].right === right ? before : { ...before, [key]: { height, right } }
-  ));
+  )), []);
 
   return messages.map((message, i) => {
     const age = messages.length - 1 - i;
@@ -53,10 +53,11 @@ export function FloatingWords({ messages, wordsShown, space, scrolling }: Floati
         key={message.key}
         message={message}
         places={places}
-        color={step(message.you ? colors.talkYou : colors.talkRod, Math.abs(age - big) + (waiting ? 1 : 0))}
+        color={step(message.you ? colors.talkYou.words : colors.talkRod.words, Math.abs(age - big) + (waiting ? 1 : 0))}
         wordsShown={age === 0 ? wordsShown : null}
         width={maxWidth(message.you, screenWidth)}
-        tilt={tilt}
+        tiltX={tilt.x}
+        tiltY={tilt.y}
         onSize={onSize}
       />
     );
@@ -72,11 +73,13 @@ type LineProps = {
   color: string;
   wordsShown: number | null;
   width: number;
-  tilt: ReturnType<typeof useTilt>;
+  tiltX: SharedValue<number>;
+  tiltY: SharedValue<number>;
   onSize: (key: string, size: Size) => void;
 };
 
-function Line({ message, places, color, wordsShown, width, tilt, onSize }: LineProps) {
+// Only drawn again when something about this message changes, or passing a message would be heavy work
+const Line = memo(function Line({ message, places, color, wordsShown, width, tiltX, tiltY, onSize }: LineProps) {
   const { key, you, text, notSent } = message;
   const texts = useTexts().talk;
   const look = talkingStyle(text);
@@ -94,12 +97,12 @@ function Line({ message, places, color, wordsShown, width, tilt, onSize }: LineP
   const style = useAnimatedStyle(() => {
     const place = places.get()[key];
     if (!place) return { opacity: 0 };
-    const { left, top, scale, depth } = place;
+    const { left, top, scale, depth, light } = place;
     return {
-      opacity: 1,
+      opacity: light,
       transform: [
-        { translateX: left + tilt.x.get() * depth * scale },
-        { translateY: top + tilt.y.get() * depth * scale },
+        { translateX: left + tiltX.get() * depth * scale },
+        { translateY: top + tiltY.get() * depth * scale },
         { scale },
       ],
     };
@@ -125,7 +128,7 @@ function Line({ message, places, color, wordsShown, width, tilt, onSize }: LineP
       </View>
     </Animated.View>
   );
-}
+});
 
 const appear = { '0%': { opacity: 0 }, '35%': { opacity: 1 }, '100%': { opacity: 1 } };
 const glow = { '0%': { opacity: 0 }, '35%': { opacity: 1 }, '100%': { opacity: 0 } };
@@ -144,7 +147,7 @@ function Word({ text, look, color, state }: WordProps) {
       <Animated.Text
         allowFontScaling={false}
         style={[
-          look, styles.word, { color },
+          look, { color },
           state === 'waits' && styles.hidden,
           state === 'lightsUp' && { animationName: appear, ...once },
         ]}
@@ -168,7 +171,6 @@ const GLOW_ROOM = 30;
 const styles = StyleSheet.create({
   line: { position: 'absolute', left: 0, top: 0, transformOrigin: 'top left' },
   words: { flexDirection: 'row', flexWrap: 'wrap' },
-  word: { transitionProperty: 'color', transitionDuration: '0.9s' },
   notSent: { opacity: 0.55 },
   hidden: { opacity: 0 },
   glow: {

@@ -1,8 +1,11 @@
+import { colors } from '../constants/theme';
+
 // Where each message stands in Snakk, and how you scroll between them. The numbers come from the drawing, which is
 // 390 x 844. A message's age is 0 for the newest, 1 for the one before, and so on. Lists of messages start with the newest.
 // 'worklet' means that it can also run where the animations run, so the words follow your finger even if the app is busy.
 
 const SCALES = [1, 0.74, 0.58, 0.47, 0.4]; // From the big message and outwards
+const LIGHTS = { rod: colors.talkRod.light, you: colors.talkYou.light };
 const DEPTHS = [16, 9, 6, 4]; // How far a message moves when the phone is tilted
 const SMALLEST_TEXT = 16.4;
 const GAP = 28;
@@ -14,7 +17,8 @@ export const maxWidth = (you: boolean, screenWidth: number) => screenWidth - (yo
 
 /** A message before it is made smaller. right: where its longest line ends */
 export type Block = { key: string; you: boolean; fontSize: number; height: number; right: number };
-export type Place = { left: number; top: number; scale: number; depth: number };
+/** light: from 1 for the big message, and down to about a half */
+export type Place = { left: number; top: number; scale: number; depth: number; light: number };
 
 export type Space = {
   screenWidth: number;
@@ -82,13 +86,15 @@ export function placeMessages(blocks: Block[], space: Space, scroll: Scroll): Pl
   let end = 0;
   for (let age = 0; age < blocks.length; age++) {
     const { you, height, right } = blocks[age];
-    const scale = scaleOf(blocks[age], distance(age, big, space));
+    const far = distance(age, big, space);
+    const scale = scaleOf(blocks[age], far);
     ends.push(end);
     places.push({
       left: you ? space.screenWidth - EDGE.you - right * scale : EDGE.rod,
       top: end - height * scale,
       scale,
       depth: step(DEPTHS, age + (space.waiting ? 1 : 0)),
+      light: between(you ? LIGHTS.you : LIGHTS.rod, far),
     });
     end -= height * scale + gapAbove(age, big, space);
   }
@@ -97,52 +103,90 @@ export function placeMessages(blocks: Block[], space: Space, scroll: Scroll): Pl
   return places.map((place) => ({ ...place, top: place.top + move }));
 }
 
+// The whole conversation is also one long line, measured in how far a finger has to move. 0 is the newest message.
+// That makes it easy to pull the words, and to let them glide on when you let go.
+
 const GIVE = 0.15; // You can pull a little past the first and the last message
 const GIVE_LENGTH = 110;
 const SHORTEST = 40;
+const ROUNDING = 0.01; // So you are exactly at a message, and not 0.0001 from it
 
-/** Moves the words with your finger. down: how far the finger moved since last time */
-export function drag(scroll: Scroll, down: number, blocks: Block[], space: Space): Scroll {
+/** How far your finger moves to get from this message to the one before it. */
+function lengthToNext(age: number, blocks: Block[], space: Space) {
   'worklet';
-  const last = blocks.length - 1;
-  let { age, inside } = scroll;
-  let left = down;
-  // A quick finger can pass several messages at once
-  for (let i = 0; i < 20 && Math.abs(left) > 0.01; i++) {
-    if (Number.isInteger(age)) {
-      // First to the end of this message, if it is taller than the space
-      const next = Math.min(hidden(age, blocks, space), Math.max(0, inside + left));
-      left -= next - inside;
-      inside = next;
-      if (Math.abs(left) <= 0.01) break;
-    }
-    // Then on to the next one
-    const newer = left > 0 ? Math.floor(age) : Math.ceil(age) - 1;
-    const isBetween = newer >= 0 && newer < last;
-    const length = isBetween
-      ? Math.max(
-        SHORTEST,
-        blocks[newer].height * scaleOf(blocks[newer], age - newer) + gapAbove(newer, age, space) - hidden(newer, blocks, space),
-      )
-      : GIVE_LENGTH;
-    const next = Math.min(newer + 1, last + GIVE, Math.max(newer, -GIVE, age + left / length));
-    if (next === age) break; // You can't pull any further
-    left -= (next - age) * length;
-    age = next;
-    // You leave a tall message at its first line, and come to the next one at its last line
-    inside = newer < 0 ? 0 : hidden(newer, blocks, space) * (isBetween ? 1 - (age - newer) : 1);
-  }
-  return { age, inside };
+  if (age === blocks.length - 1) return GIVE_LENGTH;
+  const halfway = blocks[age].height * scaleOf(blocks[age], 0.5) + GAP + 0.75 * MORE_GAP;
+  return Math.max(SHORTEST, halfway - hidden(age, blocks, space));
 }
 
-/** Where the words stop when you let go: at the nearest message. from: where they were before you moved them */
-export function settle(scroll: Scroll, from: Scroll, blocks: Block[], space: Space): Scroll {
+/** From the message you are at, to a place on the line. */
+export function toLine({ age, inside }: Scroll, blocks: Block[], space: Space): number {
+  'worklet';
+  if (age <= 0) return age * GIVE_LENGTH + inside;
+  const newer = Math.min(blocks.length - 1, Math.floor(age));
+  let line = 0;
+  for (let i = 0; i < newer; i++) line += hidden(i, blocks, space) + lengthToNext(i, blocks, space);
+  return age === newer
+    ? line + inside
+    : line + hidden(newer, blocks, space) + (age - newer) * lengthToNext(newer, blocks, space);
+}
+
+/** From a place on the line, to the message you are at. */
+export function fromLine(line: number, blocks: Block[], space: Space): Scroll {
+  'worklet';
+  if (line < 0) return { age: Math.max(-GIVE, line / GIVE_LENGTH), inside: 0 };
+  const last = blocks.length - 1;
+  let left = line;
+  for (let age = 0; ; age++) {
+    // First to the start of this message, if it is taller than the space
+    const tall = hidden(age, blocks, space);
+    if (left <= tall + ROUNDING) return { age, inside: Math.min(tall, Math.max(0, left)) };
+    left -= tall;
+    // Then on to the next one. You leave a tall message at its first line, and come to the next one at its last line
+    const length = lengthToNext(age, blocks, space);
+    if (age === last) return { age: last + Math.min(GIVE, left / length), inside: tall };
+    if (left < length - ROUNDING) return { age: age + left / length, inside: tall * (1 - left / length) };
+    left -= length;
+  }
+}
+
+/** Moves the words with your finger. down: how far it moved since last time */
+export function follow(line: number, down: number, blocks: Block[], space: Space): number {
+  'worklet';
+  const end = toLine({ age: blocks.length - 1, inside: 0 }, blocks, space) + hidden(blocks.length - 1, blocks, space);
+  const give = GIVE * GIVE_LENGTH;
+  return Math.min(end + give, Math.max(-give, line + down));
+}
+
+/** Where the words come to rest: at the nearest message. direction: 1 when you go to older messages, -1 to newer */
+export function settle(scroll: Scroll, direction: number, blocks: Block[], space: Space): Scroll {
   'worklet';
   if (Number.isInteger(scroll.age)) return scroll;
-  const direction = Math.sign(scroll.age - from.age);
   const age = Math.min(blocks.length - 1, Math.max(0, Math.round(scroll.age + direction * 0.28))); // A short pull is enough
   // Going back to a tall message from an older one, you see the start of it
   return { age, inside: age < scroll.age ? hidden(age, blocks, space) : 0 };
+}
+
+/** How quickly the words slow down after a swipe. A lower number lets them glide further */
+const BRAKE = 4.5;
+/** A spring that follows the speed of your finger, and stops softly without bouncing */
+export const GLIDE = { mass: 1, stiffness: BRAKE * BRAKE, damping: 2 * BRAKE };
+
+type LetGo = {
+  /** How fast the finger moved, for each second */
+  speed: number;
+  /** How far it moved in all */
+  moved: number;
+};
+
+/** Where to glide when you let go, and how fast to start. */
+export function glideFrom(line: number, { speed, moved }: LetGo, blocks: Block[], space: Space) {
+  'worklet';
+  const direction = Math.sign(Math.abs(speed) > 50 ? speed : moved);
+  const target = toLine(settle(fromLine(line + speed / BRAKE, blocks, space), direction, blocks, space), blocks, space);
+  // At the first and last message there is nowhere to go, so a hard swipe only gives a little
+  const fastest = BRAKE * (Math.abs(target - line) + Math.E * GIVE * GIVE_LENGTH);
+  return { target, speed: Math.min(fastest, Math.max(-fastest, speed)) };
 }
 
 /** Split the same way as in the backend, which tells when each word is spoken. */
