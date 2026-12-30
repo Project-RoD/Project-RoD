@@ -280,6 +280,21 @@ def add_message(conversation_id: int, role: str, content: str) -> int:
     conn.close()
     return msg_id or 0
 
+def take_back_message(message_id: int):
+    """Removes a message RoD couldn't answer, so it isn't there twice when the user tries again."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    row = cursor.execute("SELECT conversation_id FROM messages WHERE id = ?", (message_id,)).fetchone()
+    if row:
+        cursor.execute("DELETE FROM messages WHERE id = ?", (message_id,))
+        # If it was the first message, don't leave an empty chat behind
+        cursor.execute("""
+            DELETE FROM conversations
+            WHERE id = ? AND NOT EXISTS (SELECT 1 FROM messages WHERE conversation_id = conversations.id)
+        """, (row["conversation_id"],))
+    conn.commit()
+    conn.close()
+
 def get_chat_history(conversation_id: int) -> List[Dict]:
     conn = get_connection()
     cursor = conn.cursor()

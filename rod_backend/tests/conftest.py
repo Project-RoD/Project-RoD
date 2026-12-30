@@ -3,6 +3,7 @@ Shared setup for all tests. Every test gets a fake AI and its own empty
 database, so tests cost nothing and never touch rod.db.
 """
 import array
+import base64
 import json
 import math
 import os
@@ -24,6 +25,7 @@ import src.services.db_service as db
 import src.services.grammar_check_service as grammar_check_service
 import src.services.stt_service as stt_service
 import src.services.textgen_service as textgen_service
+import src.services.tts_service as tts_service
 
 
 class FakeAI:
@@ -73,6 +75,31 @@ class FakeSpeechToText:
         return SimpleNamespace(text=self.text)
 
 
+class FakeVoice:
+    """Stands in for ElevenLabs. Every letter and space takes 0.1 seconds to say."""
+
+    def __init__(self):
+        self.sound = b"some sound"
+        self.is_down = False
+        self.gives_times = True
+        self.texts = []
+        self.text_to_speech = SimpleNamespace(convert_with_timestamps=self._convert)
+
+    async def _convert(self, voice_id, text, **options):
+        self.texts.append(text)
+        if self.is_down:
+            raise ConnectionError("The fake voice is down")
+        alignment = SimpleNamespace(
+            characters=list(text),
+            character_start_times_seconds=[round(i * 0.1, 1) for i in range(len(text))],
+            character_end_times_seconds=[round((i + 1) * 0.1, 1) for i in range(len(text))],
+        )
+        return SimpleNamespace(
+            audio_base_64=base64.b64encode(self.sound).decode(),
+            alignment=alignment if self.gives_times else None,
+        )
+
+
 class App:
     """Does what the phone app does: sends the same requests to the backend."""
 
@@ -91,6 +118,19 @@ class App:
             "force_new": new_chat,
             "context_data": article,
         }))
+
+    def talk(self, message, conversation_id=None, new_chat=False, user="kari"):
+        """Like chat, but on the talking screen. Returns the whole response, because it may be an error."""
+        return self.client.post("/chat", json={
+            "user_id": user,
+            "message": message,
+            "conversation_id": conversation_id,
+            "force_new": new_chat,
+            "talking": True,
+        })
+
+    def read_aloud(self, text):
+        return self.client.post("/synthesize", json={"text": text})
 
     def messages(self, conversation_id, user="kari"):
         return self._ok(self.client.get(f"/chat/{conversation_id}", params={"user_id": user}))["messages"]
@@ -136,6 +176,15 @@ def speech(monkeypatch):
     fake = FakeSpeechToText()
     monkeypatch.setattr(stt_service, "client", fake)
     monkeypatch.setattr(stt_service, "_convert_to_wav", fake.convert)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def voice(monkeypatch, tmp_path):
+    """The AI that reads RoD's replies aloud."""
+    fake = FakeVoice()
+    monkeypatch.setattr(tts_service, "client", fake)
+    monkeypatch.setattr(tts_service, "AUDIO_OUTPUT_DIR", tmp_path)
     return fake
 
 
