@@ -47,7 +47,8 @@ export function FloatingWords({ messages, wordsShown, space, scrolling }: Floati
 
   return messages.map((message, i) => {
     const age = messages.length - 1 - i;
-    if (!isNear(age, big) && !isNear(age, cameFrom)) return null;
+    // The newest is always there, or its words would light up once more when you come back to it while RoD talks
+    if (age > 0 && !isNear(age, big) && !isNear(age, cameFrom)) return null;
     return (
       <Line
         key={message.key}
