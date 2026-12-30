@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ENDPOINTS } from '../constants/config';
+import { startNewChat } from '../utils/current_chat';
 
 interface Article {
   title: string;
@@ -46,20 +47,10 @@ export default function MediaScreen() {
     Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open link"));
   };
 
-  const handleDiscuss = (item: Article) => {
-    const contextPayload = JSON.stringify({
-        title: item.title,
-        summary: item.summary
-    });
-
+  const handleDiscuss = async (item: Article) => {
+    await startNewChat({ title: item.title, summary: item.summary });
     router.dismiss();
-    router.push({ 
-        pathname: '/(tabs)/chat', 
-        params: { 
-            conversationId: 'new', 
-            mediaContext: contextPayload 
-        } 
-    });
+    router.navigate('/chat');
   };
 
   // FILTER LOGIC

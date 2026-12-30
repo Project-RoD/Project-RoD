@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ENDPOINTS } from '../constants/config';
 import { getOrCreateUserId } from '../utils/user_manager';
+import { openChat, startNewChat } from '../utils/current_chat';
 
 interface Conversation {
   id: number;
@@ -46,14 +47,16 @@ export default function HistoryScreen() {
     loadHistory();
   }, []);
 
-  const handleSelect = (id: number) => {
-    router.dismiss(); 
-    router.push({ pathname: '/(tabs)/chat', params: { conversationId: id } });
+  const handleSelect = async (id: number) => {
+    await openChat(id);
+    router.dismiss();
+    router.navigate('/chat');
   };
 
-  const handleNewChat = () => {
+  const handleNewChat = async () => {
+    await startNewChat();
     router.dismiss();
-    router.push({ pathname: '/(tabs)/chat', params: { conversationId: 'new' } });
+    router.navigate('/chat');
   };
 
   // Open the name edit window
