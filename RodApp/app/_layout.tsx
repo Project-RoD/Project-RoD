@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { router, Stack, useRouter } from 'expo-router';
 import { Image, Text, TouchableOpacity, StyleSheet, View } from 'react-native';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { API_BASE_URL } from '../constants/config';
+import { fontFiles } from '../constants/theme';
 import { getOrCreateUserId } from '../utils/user_manager';
 
 function ProfileIcon() {
@@ -43,6 +45,7 @@ function CouldNotLoadUser({ onRetry }: { onRetry: () => void }) {
 
 export default function RootLayout() {
   const [userStatus, setUserStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
 
   // Every screen needs the user ID, so load it before showing any of them
   const loadUser = useCallback(async () => {
@@ -60,6 +63,7 @@ export default function RootLayout() {
 
   if (!API_BASE_URL) return <MissingServerAddress />;
   if (userStatus === 'loading') return null;
+  if (!fontsLoaded && !fontError) return null; // Without the font, the app still works with the phone's own
   if (userStatus === 'failed') return <CouldNotLoadUser onRetry={loadUser} />;
 
   return (
