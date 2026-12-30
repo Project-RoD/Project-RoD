@@ -11,6 +11,8 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+type TextButtonProps = { text: string; onPress: () => void; style?: StyleProp<ViewStyle> };
+
 /** The wide, round button. */
 export function Button({ text, onPress, second = false, disabled = false, style }: ButtonProps) {
   return (
@@ -23,6 +25,19 @@ export function Button({ text, onPress, second = false, disabled = false, style 
       ]}
     >
       <Text style={[type.button, styles.text, second && styles.secondText]}>{text}</Text>
+    </Pressable>
+  );
+}
+
+/** Only words, for the choice that matters less. */
+export function TextButton({ text, onPress, style }: TextButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.textButton, style, pressed && styles.pressed]}
+    >
+      <Text style={[type.textButton, styles.textButtonText]}>{text}</Text>
     </Pressable>
   );
 }
@@ -75,6 +90,8 @@ const styles = StyleSheet.create({
   second: { backgroundColor: colors.buttonSecond },
   text: { color: colors.buttonText, textAlign: 'center' },
   secondText: { color: colors.buttonSecondText },
+  textButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  textButtonText: { color: colors.textSoft, textAlign: 'center' },
   icon: { alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.35 },

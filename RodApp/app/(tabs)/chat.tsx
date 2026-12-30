@@ -90,7 +90,13 @@ export default function ChatScreen() {
 
   const showCurrentChat = async () => {
     const current = await getCurrentChat();
-    if (current.key === shownChat.current?.key) return; // Already on the screen
+    const shown = shownChat.current;
+    if (current.key === shown?.key) {
+      if (current.lastUsed === shown.lastUsed || isWaiting()) return; // Already on the screen
+      shownChat.current = current;
+      setChat(current);
+      return loadMessages(current); // The user has talked in Snakk since then
+    }
 
     shownChat.current = current;
     setChat(current);
@@ -266,9 +272,9 @@ export default function ChatScreen() {
       DeviceEventEmitter.emit('streakUpdate');
 
       const data = await response.json();
-      chatWasUsed(target.key, data.conversation_id);
+      const used = await chatWasUsed(target.key, data.conversation_id);
 
-      const answered = { ...target, conversationId: data.conversation_id };
+      const answered = used ?? { ...target, conversationId: data.conversation_id };
       if (!isShown(answered)) return;
 
       if (shownChat.current?.key === target.key) {

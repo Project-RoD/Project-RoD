@@ -1,0 +1,67 @@
+import { File } from 'expo-file-system';
+import { ENDPOINTS } from '../constants/config';
+import { CurrentChat } from './current_chat';
+import { getOrCreateUserId } from './user_manager';
+
+// What Snakk asks the backend for. Everything here throws if it fails.
+
+const LONGEST_WAIT = 40 * 1000; // The buttons are hidden while RoD thinks, so it must not wait forever
+
+export type SavedMessage = { role: 'user' | 'assistant'; content: string };
+export type Answer = { text: string; translation: string | null; conversationId: number };
+export type SpokenWord = { text: string; start: number; end: number }; // In seconds
+export type Voice = { url: string; words: SpokenWord[] };
+
+/** The messages of a chat, or null if the chat no longer exists. */
+export async function getMessages(conversationId: number): Promise<SavedMessage[] | null> {
+  const { id } = await getOrCreateUserId();
+  const response = await ask(`${ENDPOINTS.GET_CHAT}/${conversationId}?user_id=${id}`);
+  if (response.status === 404) return null;
+  return (await read(response)).messages;
+}
+
+/** What the user said, or null if there were no words in the recording. */
+export async function getWords(recording: string): Promise<string | null> {
+  const body = new FormData();
+  body.append('audio_file', new File(recording) as unknown as Blob);
+  const response = await ask(ENDPOINTS.TRANSCRIBE, { method: 'POST', body });
+  if (response.status === 422) return null;
+  return (await read(response)).text || null;
+}
+
+export async function getAnswer(chat: CurrentChat, message: string): Promise<Answer> {
+  const { id } = await getOrCreateUserId();
+  const isNew = chat.conversationId === null;
+  const answer = await read(await post(ENDPOINTS.CHAT, {
+    user_id: id,
+    message,
+    conversation_id: chat.conversationId,
+    force_new: isNew,
+    context_data: isNew ? chat.article : null,
+    talking: true,
+  }));
+  return { text: answer.content, translation: answer.translation ?? null, conversationId: answer.conversation_id };
+}
+
+export async function getVoice(text: string): Promise<Voice> {
+  return read(await post(ENDPOINTS.SYNTHESIZE, { text }));
+}
+
+function post(url: string, body: object) {
+  return ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+
+async function ask(url: string, options: RequestInit = {}) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), LONGEST_WAIT);
+  try {
+    return await fetch(url, { ...options, signal: stop.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function read(response: Response) {
+  if (!response.ok) throw new Error(`The backend answered ${response.status}`);
+  return response.json();
+}

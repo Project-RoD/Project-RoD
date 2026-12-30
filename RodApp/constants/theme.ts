@@ -24,6 +24,11 @@ export const colors = {
   starLocked: '#A3A8B3',
   mapRing: 'rgba(230, 234, 245, 0.06)',
   correction: '#F0BE90', // Only for corrections and mistakes
+  mic: '#F1F2F4',
+  micLight: '226, 233, 255', // Red, green and blue, because the light fades out
+  // The words in Snakk, from the newest message to the oldest
+  talkRod: ['#FFFFFF', '#C6C9D1', '#A0A5AF', '#858A95'],
+  talkYou: ['#D9E7FF', '#AAB5C8', '#8B94A3', '#747C89'],
 };
 
 // Android picks a font file by name, so each weight is its own font. Don't use fontWeight.
@@ -45,7 +50,6 @@ function style(weight: 400 | 500 | 600, fontSize: number, lineHeight: number, sp
 
 export const type = {
   bigMoment: style(500, 46, 52, -0.03),
-  talking: style(500, 41, 47, -0.03),
   headline: style(500, 40, 45, -0.035),
   screenTitle: style(500, 38, 43, -0.03),
   newsHeadline: style(500, 30, 35, -0.03),
@@ -54,7 +58,18 @@ export const type = {
   rowPlain: style(400, 18, 23),
   body: style(400, 17, 25),
   button: style(600, 17, 25),
+  smallTitle: style(600, 16, 24),
+  textButton: style(500, 16, 24),
+  hint: style(400, 16, 24),
   description: style(400, 16, 23),
   label: style(400, 15, 20),
   menu: style(500, 14, 18),
 };
+
+/** The words in Snakk. The longer the message, the smaller the text. */
+export function talkingStyle(text: string) {
+  if (text.length <= 70) return style(500, 41, 47, -0.03);
+  if (text.length <= 140) return style(500, 34, 40, -0.03);
+  if (text.length <= 260) return style(500, 29, 35, -0.03);
+  return style(500, 24, 30, -0.03);
+}

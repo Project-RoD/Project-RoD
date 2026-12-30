@@ -48,10 +48,10 @@ export function isSameChat(a: ChatId, b: ChatId) {
   return a.key === b.key || (a.conversationId !== null && a.conversationId === b.conversationId);
 }
 
-/** Call this after each reply, so the timeout starts over. */
+/** Call this after each reply, so the timeout starts over. Gives back the chat, unless another one is open now. */
 export async function chatWasUsed(key: string, conversationId: number) {
-  if (!current || !isSameChat(current, { key, conversationId })) return; // Another chat is open now
-  await setCurrentChat({ ...current, conversationId, lastUsed: Date.now() });
+  if (!current || !isSameChat(current, { key, conversationId })) return null;
+  return setCurrentChat({ ...current, conversationId, lastUsed: Date.now() });
 }
 
 async function setCurrentChat(chat: CurrentChat) {
