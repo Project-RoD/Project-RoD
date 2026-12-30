@@ -1,6 +1,7 @@
 // Every text in the new screens lives here, so the app can be shown in more than one language.
 
 const norwegian = {
+  back: 'Tilbake',
   menu: {
     label: 'Hovedmeny',
     home: 'Hjem',
