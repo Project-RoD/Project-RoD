@@ -1,11 +1,10 @@
-import React from 'react';
+import { ComponentProps, useState, useEffect } from 'react';
 import { Tabs, useRouter } from 'expo-router';
-import { AppState, ColorValue, Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { AppState, Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { DeviceEventEmitter } from 'react-native';
-import { Icon } from '../../components/Icon';
+import { Menu } from '../../components/Menu';
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
-import { useState, useEffect } from 'react';
 
 // Helper Components for the Header
 function StreakCounter() {
@@ -62,7 +61,7 @@ function ProfileIcon() {
   const router = useRouter();
   return (
     <View style={styles.headerRightContainer}>
-      <TouchableOpacity onPress={() => router.push('/profile')}>
+      <TouchableOpacity onPress={() => router.navigate('/you')}>
         <Image
           source={require('../../assets/icons/profile_icon.png')}
           style={styles.profileIcon}
@@ -72,150 +71,30 @@ function ProfileIcon() {
   );
 }
 
-// TabBarIcon component
-function TabBarIcon({ path, color }: { path: any; color: ColorValue }) {
-  return (
-    <Image
-      source={path}
-      style={[styles.tabIcon, { tintColor: color }]}
-    />
-  );
-}
+// The old screens have a white bar at the top. It goes away as each screen gets its new look.
+const centeredHeader: ComponentProps<typeof Tabs.Screen>['options'] = {
+  headerLeftContainerStyle: { flexBasis: 110, justifyContent: 'flex-start' },
+  headerRightContainerStyle: { flexBasis: 110, justifyContent: 'flex-end' },
+  headerTitleContainerStyle: { flex: 20, alignItems: 'center' },
+};
+const streakAndProfile = { headerLeft: () => <StreakCounter />, headerRight: () => <ProfileIcon /> };
 
 // The Main Layout
 export default function TabLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: true,
-        tabBarActiveTintColor: '#007AFF',
-        tabBarInactiveTintColor: 'black', // Inactive tabs are black
-
-        // Tab bar styles
-        tabBarStyle: {
-          height: 90,
-          paddingTop: 5,
-          paddingBottom: 30,
-        },
-        tabBarLabelStyle: {
-          fontSize: 12,
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="chat"
-        options={{
-          title: 'RoD Chat',
-          // chat.tsx adds the buttons in the header
-
-          // Centering Layout
-          headerLeftContainerStyle: {
-            flexBasis: 110,
-            justifyContent: 'flex-start',
-          },
-          headerRightContainerStyle: {
-            flexBasis: 110,
-            justifyContent: 'flex-end',
-          },
-          headerTitleContainerStyle: {
-            flex: 20,
-            alignItems: 'center',
-          },
-          headerTitleStyle: {
-            transform: [{ translateX: 0 }],
-          },
-
-          tabBarLabel: 'Chat',
-          tabBarIcon: ({ color }) => (
-            <TabBarIcon
-              path={require('../../assets/icons/chat_icon.png')}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: '',
-
-          headerLeft: () => <StreakCounter />,
-          headerRight: () => <ProfileIcon />,
-
-          // Centering Layout
-          headerLeftContainerStyle: {
-            flexBasis: 110,
-            justifyContent: 'flex-start',
-          },
-          headerRightContainerStyle: {
-            flexBasis: 110,
-            justifyContent: 'flex-end',
-          },
-          headerTitleContainerStyle: {
-            flex: 1,
-            alignItems: 'center',
-          },
-
-          tabBarLabel: 'Home',
-          tabBarIcon: ({ color }) => (
-            <TabBarIcon
-              path={require('../../assets/icons/home_icon.png')}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="map"
-        options={{
-          title: 'Kart',
-          headerShown: false,
-          tabBarIcon: ({ color }) => <Icon name="map" size={28} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="games"
-        options={{
-          title: 'Game Hub',
-          headerLeft: () => <StreakCounter />,
-          headerRight: () => <ProfileIcon />,
-
-          // Centering Layout
-          headerLeftContainerStyle: {
-            flexBasis: 110,
-            justifyContent: 'flex-start',
-          },
-          headerRightContainerStyle: {
-            flexBasis: 110,
-            justifyContent: 'flex-end',
-          },
-          headerTitleContainerStyle: {
-            flex: 15,
-            alignItems: 'center',
-          },
-          headerTitleStyle: {
-            transform: [{ translateX: 0 }],
-          },
-
-          tabBarLabel: 'Games',
-          tabBarIcon: ({ color }) => (
-            <TabBarIcon
-              path={require('../../assets/icons/game_icon.png')}
-              color={color}
-            />
-          ),
-        }}
-      />
+    <Tabs tabBar={(props) => <Menu {...props} />} backBehavior="history">
+      <Tabs.Screen name="index" options={{ title: '', ...centeredHeader, ...streakAndProfile }} />
+      <Tabs.Screen name="map" options={{ headerShown: false }} />
+      <Tabs.Screen name="media" options={{ headerShown: false }} />
+      <Tabs.Screen name="games" options={{ title: 'Game Hub', ...centeredHeader, ...streakAndProfile }} />
+      <Tabs.Screen name="you" options={{ headerShown: false }} />
+      {/* Not in the menu. chat.tsx adds the buttons in the header */}
+      <Tabs.Screen name="chat" options={{ title: 'RoD Chat', ...centeredHeader }} />
     </Tabs>
   );
 }
 
-// Styles for ALL icons
 const styles = StyleSheet.create({
-  tabIcon: {
-    width: 28,
-    height: 28,
-  },
   headerLeftContainer: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,17 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import Constants from 'expo-constants';
-import { ENDPOINTS } from '../constants/config';
-import { getOrCreateUserId } from '../utils/user_manager';
+import { ENDPOINTS } from '../../constants/config';
+import { getOrCreateUserId } from '../../utils/user_manager';
 
 export default function ProfileScreen() {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [currentLevel, setCurrentLevel] = useState<string | null>(null);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     const loadLevel = async () => {
       try {
         const { id } = await getOrCreateUserId();
@@ -24,7 +23,7 @@ export default function ProfileScreen() {
       }
     };
     loadLevel();
-  }, []);
+  }, []));
 
   const changeLevel = async (newLevel: string) => {
     setLoading(true);
@@ -59,12 +58,9 @@ export default function ProfileScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.title}>Settings</Text>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.doneBtn}>Done</Text>
-        </TouchableOpacity>
       </View>
 
       <View style={styles.section}>
@@ -87,7 +83,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F2F2F7' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: 'white' },
   title: { fontSize: 24, fontWeight: 'bold' },
-  doneBtn: { fontSize: 16, color: '#007AFF', fontWeight: '600' },
   section: { marginTop: 30, paddingHorizontal: 20 },
   sectionTitle: { fontSize: 14, color: '#666', marginBottom: 10, textTransform: 'uppercase' },
   option: { backgroundColor: 'white', padding: 15, borderRadius: 10, marginBottom: 10, flexDirection: 'row', justifyContent: 'space-between', borderWidth: 2, borderColor: 'white' },

@@ -39,7 +39,7 @@ export default function HomeScreen() {
   const renderNewsItem = ({ item }: { item: Article }) => (
     <TouchableOpacity 
       style={styles.card} 
-      onPress={() => router.push('/media')} // Go to full Media Hub
+      onPress={() => router.navigate('/media')} // Go to full Media Hub
     >
       <Image source={{ uri: item.image_url }} style={styles.cardImage} />
       <View style={styles.cardOverlay}>
@@ -66,7 +66,7 @@ export default function HomeScreen() {
         {/* 2. Chat Button */}
         <TouchableOpacity 
             style={styles.chatButton} 
-            onPress={() => router.push('/chat')}
+            onPress={() => router.navigate('/chat')}
         >
             <Image 
                 source={require('../../assets/icons/chat_icon.png')} 
@@ -79,7 +79,7 @@ export default function HomeScreen() {
         <View style={styles.mediaSection}>
             <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Media Hub - Siste Nytt</Text>
-                <TouchableOpacity onPress={() => router.push('/media')}>
+                <TouchableOpacity onPress={() => router.navigate('/media')}>
                     <Text style={styles.seeAll}>Se alle</Text>
                 </TouchableOpacity>
             </View>

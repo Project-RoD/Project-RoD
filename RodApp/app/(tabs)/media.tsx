@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { 
   View, Text, StyleSheet, FlatList, Image, TouchableOpacity, 
   ActivityIndicator, Linking, Alert 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { ENDPOINTS } from '../constants/config';
-import { startNewChat } from '../utils/current_chat';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ENDPOINTS } from '../../constants/config';
+import { startNewChat } from '../../utils/current_chat';
 
 interface Article {
   title: string;
@@ -16,6 +16,9 @@ interface Article {
   level: string | null; // null until it has been rated
 }
 
+// How long to wait before asking for news again. Every time can start paid ratings of new articles
+const PAUSE = 60 * 1000;
+
 export default function MediaScreen() {
   const router = useRouter();
   const [articles, setArticles] = useState<Article[]>([]);
@@ -24,21 +27,28 @@ export default function MediaScreen() {
   // FILTER STATE
   const [filterLevel, setFilterLevel] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchNews();
-  }, []);
-
+  // This screen stays in the background, so it asks for news each time it is opened. The backend sends
+  // what it has saved and then looks for more, so new articles and levels come the next time.
+  // The old list stays on the screen until the new one is here.
+  const dontAskBefore = useRef(0);
   const fetchNews = async () => {
+    if (Date.now() < dontAskBefore.current) return;
+    dontAskBefore.current = Date.now() + PAUSE;
     try {
       const res = await fetch(ENDPOINTS.MEDIA_NEWS);
-      const data = await res.json();
-      setArticles(data.articles || []);
+      if (!res.ok) throw new Error('Backend Error');
+      const news: Article[] = (await res.json()).articles || [];
+      setArticles(news);
+      if (news.length === 0 || news.some((article) => !article.level)) dontAskBefore.current = 0;
     } catch (e) {
+      dontAskBefore.current = 0;
       console.error("Failed to load media", e);
     } finally {
       setLoading(false);
     }
   };
+
+  useFocusEffect(useCallback(() => { fetchNews(); }, []));
 
   const handleOpenLink = (url: string) => {
     Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open link"));
@@ -46,7 +56,6 @@ export default function MediaScreen() {
 
   const handleDiscuss = async (item: Article) => {
     await startNewChat({ title: item.title, summary: item.summary });
-    router.dismiss();
     router.navigate('/chat');
   };
 
@@ -85,7 +94,7 @@ export default function MediaScreen() {
                 style={[styles.btn, styles.discussBtn]} 
                 onPress={() => handleDiscuss(item)}
             >
-                <Image source={require('../assets/icons/chat_icon.png')} style={styles.btnIcon} />
+                <Image source={require('../../assets/icons/chat_icon.png')} style={styles.btnIcon} />
                 <Text style={styles.discussText}>Diskuter</Text>
             </TouchableOpacity>
         </View>
@@ -94,12 +103,9 @@ export default function MediaScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Media Hub</Text>
-        <TouchableOpacity onPress={() => router.back()}>
-            <Text style={styles.closeText}>Lukk</Text>
-        </TouchableOpacity>
       </View>
 
       {loading ? (
@@ -140,7 +146,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F2F2F7' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: 'white' },
   headerTitle: { fontSize: 24, fontWeight: 'bold' },
-  closeText: { color: '#007AFF', fontSize: 16, fontWeight: '600' },
   card: { backgroundColor: 'white', borderRadius: 16, marginBottom: 20, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 },
   cardImage: { width: '100%', height: 180 },
   cardContent: { padding: 15 },
