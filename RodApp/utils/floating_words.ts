@@ -168,7 +168,7 @@ export function settle(scroll: Scroll, direction: number, blocks: Block[], space
 }
 
 /** How quickly the words slow down after a swipe. A lower number lets them glide further */
-const BRAKE = 4.5;
+const BRAKE = 5;
 /** A spring that follows the speed of your finger, and stops softly without bouncing */
 export const GLIDE = { mass: 1, stiffness: BRAKE * BRAKE, damping: 2 * BRAKE };
 
