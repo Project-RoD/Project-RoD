@@ -72,6 +72,10 @@ async def get_streak(user_id: str):
     streak = db.get_user_streak(user_id)
     return {"streak": streak}
 
+@app.get("/user/level/{user_id}")
+async def get_level(user_id: str):
+    return {"level": db.get_user_level(user_id)}
+
 @app.post("/user/level")
 async def update_level(data: LevelUpdate):
     """Updates the user's proficiency level."""

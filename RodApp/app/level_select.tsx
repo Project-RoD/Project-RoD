@@ -19,11 +19,12 @@ export default function LevelSelectScreen() {
       const userId = typeof userData === 'object' ? userData.id : userData;
 
       // 3. Fetch using the Constant DIRECTLY (No extra /user/level string)
-      await fetch(ENDPOINTS.USER_LEVEL, {
+      const response = await fetch(ENDPOINTS.USER_LEVEL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: userId, level: level }),
       });
+      if (!response.ok) throw new Error('Backend Error');
       
       router.dismiss();
     } catch (error) {
@@ -73,9 +74,6 @@ export default function LevelSelectScreen() {
           </View>
         )}
 
-        <TouchableOpacity style={styles.testBtn} onPress={() => alert("Placement test coming soon!")}>
-            <Text style={styles.testBtnText}>Or take a quick test to find out!</Text>
-        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
@@ -89,7 +87,5 @@ const styles = StyleSheet.create({
   options: { gap: 15 },
   card: { backgroundColor: 'white', padding: 20, borderRadius: 16, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 },
   cardTitle: { fontSize: 18, fontWeight: 'bold', color: '#007AFF', marginBottom: 5 },
-  cardDesc: { fontSize: 14, color: '#444' },
-  testBtn: { marginTop: 30, padding: 15 },
-  testBtnText: { textAlign: 'center', color: '#007AFF', fontWeight: '600', textDecorationLine: 'underline' }
+  cardDesc: { fontSize: 14, color: '#444' }
 });
