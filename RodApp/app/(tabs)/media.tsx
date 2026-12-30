@@ -16,6 +16,9 @@ interface Article {
   level: string | null; // null until it has been rated
 }
 
+// How long to wait before asking for news again. Every time can start paid ratings of new articles
+const PAUSE = 60 * 1000;
+
 export default function MediaScreen() {
   const router = useRouter();
   const [articles, setArticles] = useState<Article[]>([]);
@@ -24,22 +27,28 @@ export default function MediaScreen() {
   // FILTER STATE
   const [filterLevel, setFilterLevel] = useState<string | null>(null);
 
+  // This screen stays in the background, so it asks for news each time it is opened. The backend sends
+  // what it has saved and then looks for more, so new articles and levels come the next time.
+  // The old list stays on the screen until the new one is here.
+  const dontAskBefore = useRef(0);
   const fetchNews = async () => {
+    if (Date.now() < dontAskBefore.current) return;
+    dontAskBefore.current = Date.now() + PAUSE;
     try {
       const res = await fetch(ENDPOINTS.MEDIA_NEWS);
-      const data = await res.json();
-      setArticles(data.articles || []);
-      hasNews.current = data.articles?.length > 0;
+      if (!res.ok) throw new Error('Backend Error');
+      const news: Article[] = (await res.json()).articles || [];
+      setArticles(news);
+      if (news.length === 0 || news.some((article) => !article.level)) dontAskBefore.current = 0;
     } catch (e) {
+      dontAskBefore.current = 0;
       console.error("Failed to load media", e);
     } finally {
       setLoading(false);
     }
   };
 
-  // Get the news the first time, and try again later if there was nothing to show
-  const hasNews = useRef(false);
-  useFocusEffect(useCallback(() => { if (!hasNews.current) fetchNews(); }, []));
+  useFocusEffect(useCallback(() => { fetchNews(); }, []));
 
   const handleOpenLink = (url: string) => {
     Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open link"));
