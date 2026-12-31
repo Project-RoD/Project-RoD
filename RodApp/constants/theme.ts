@@ -34,6 +34,7 @@ export const colors = {
   starLine: 'rgba(230, 234, 245, 0.6)',
   picture: '8, 9, 12', // Red, green and blue. Pictures fade into this
   mapRing: 'rgba(230, 234, 245, 0.06)',
+  shape: '#E6EAF5',
   correction: '#F0BE90', // Only for corrections and mistakes
   correctionStar: '#FFE7D0',
   mic: '#F1F2F4',
@@ -64,6 +65,7 @@ function style(weight: 400 | 500 | 600, fontSize: number, lineHeight: number, sp
 
 export const type = {
   bigMoment: style(500, 46, 52, -0.03),
+  yourLevel: style(500, 62, 66, -0.04),
   headline: style(500, 40, 45, -0.035),
   screenTitle: style(500, 38, 43, -0.03),
   newsHeadline: style(500, 30, 35, -0.03),

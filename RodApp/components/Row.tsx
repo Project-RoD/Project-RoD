@@ -33,7 +33,10 @@ export function Row({
       <Text style={[strong ? type.row : type.rowPlain, styles.title]}>{title}</Text>
       {value !== undefined && <Text style={[arrow ? type.rowPlain : type.label, styles.value]}>{value}</Text>}
       {children}
-      {arrow && <Icon name="forward" size={18} color={colors.textQuiet} />}
+      {/* After a value, the arrow is as quiet as the value */}
+      {arrow && (value === undefined
+        ? <Icon name="forward" size={20} color={colors.textSoft} />
+        : <Icon name="forward" size={18} color={colors.textQuiet} />)}
     </>
   );
 

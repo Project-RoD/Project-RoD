@@ -142,6 +142,11 @@ const norwegian = {
     present: 'feil plass',
     absent: 'ikke i ordet',
   },
+  you: {
+    yourLevel: 'nivået ditt',
+    soon: 'Snart kan du se norsken din vokse her.',
+    daysInARow: 'Dager på rad',
+  },
   settings: {
     title: 'Innstillinger',
     language: 'Språk',
