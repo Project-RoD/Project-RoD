@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
-import { AppState, DeviceEventEmitter } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useState } from 'react';
+import { DeviceEventEmitter } from 'react-native';
 import { dayOf, Game, isFinished, wordOf } from './ordle';
 import { readItem, saveItem } from './storage';
 import { savePractice } from './talk_api';
+import { useOnOpen } from './use_on_open';
 
 const KEY = 'rod_ordle_v1';
 let current: Game | null = null;
@@ -48,16 +48,11 @@ async function countPractice(game: Game) {
 export function useOrdle() {
   const [game, setGame] = useState(current); // Yesterday's game is replaced right away
 
-  useFocusEffect(useCallback(() => {
-    const open = async () => {
-      const today = await getGame();
-      setGame(today);
-      countPractice(today);
-    };
-    open();
-    const appState = AppState.addEventListener('change', (state) => { if (state === 'active') open(); });
-    return () => appState.remove();
-  }, []));
+  useOnOpen(async () => {
+    const today = await getGame();
+    setGame(today);
+    countPractice(today);
+  });
 
   const guess = async (word: string) => {
     if (!game || isFinished(game)) return;

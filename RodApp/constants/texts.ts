@@ -13,6 +13,14 @@ const norwegian = {
     games: 'Spill',
     you: 'Deg',
   },
+  home: {
+    hello: 'Hei!',
+    practise: 'Skal vi øve litt?',
+    field: 'Snakk eller skriv på norsk',
+    news: 'Nyheter',
+    noNews: 'Siste nytt fra NRK',
+    daysInARow: (days: number) => (days === 1 ? 'Én dag på rad' : `${days} dager på rad`), // Read aloud by screen readers
+  },
   map: {
     title: 'Det lysner snart',
     text: 'Noe nytt er på vei hit. Følg med på himmelen.',
@@ -138,6 +146,10 @@ const norwegian = {
     today: 'i dag',
     yesterday: 'i går',
     days: ['søn.', 'man.', 'tirs.', 'ons.', 'tors.', 'fre.', 'lør.'], // Sunday is day 0
+    longDays: ['Søndag', 'Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag'],
+    longMonths: [
+      'januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember',
+    ],
     months: ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'],
   },
 };
