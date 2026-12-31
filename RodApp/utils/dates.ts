@@ -29,8 +29,6 @@ export function whenText(date: Date, texts: Texts['dates'], now = new Date()): s
 /** For the news: the time today, then "yesterday", and the date before that. */
 export function publishedText(date: Date, texts: Texts['dates'], now = new Date()): string {
   const days = daysAgo(date, now);
-  if (days <= 0) return timeOf(date);
+  if (days <= 0) return `${texts.today} ${timeOf(date)}`;
   return days === 1 ? texts.yesterday : `${date.getDate()}. ${texts.months[date.getMonth()]}`;
 }
-
-export const isToday = (date: Date, now = new Date()) => daysAgo(date, now) <= 0;

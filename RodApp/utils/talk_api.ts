@@ -23,6 +23,8 @@ export type Article = {
   title: string;
   summary: string;
   picture: string | null;
+  /** The same one for lists, so they load fast */
+  smallPicture: string | null;
   /** null until it has been rated */
   level: string | null;
   /** When NRK published it. null for the few without a date */
@@ -67,9 +69,11 @@ export async function renameChat(id: number, title: string) {
 export async function getNews(): Promise<Article[]> {
   const { articles } = await read(await ask(ENDPOINTS.MEDIA_NEWS));
   return articles.map((article: {
-    link: string; title: string; summary: string; image_url: string | null; level: string | null; published_at: string | null;
+    link: string; title: string; summary: string; image_url: string | null; small_image_url?: string | null;
+    level: string | null; published_at: string | null;
   }) => ({
-    link: article.link, title: article.title, summary: article.summary, picture: article.image_url, level: article.level,
+    link: article.link, title: article.title, summary: article.summary, picture: article.image_url,
+    smallPicture: article.small_image_url ?? article.image_url, level: article.level,
     published: article.published_at ? new Date(article.published_at) : null,
   }));
 }

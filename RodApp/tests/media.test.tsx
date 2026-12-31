@@ -30,7 +30,7 @@ jest.mock('expo-router', () => {
   };
 });
 
-type News = { title: string; level: string | null; published_at?: string }[];
+type News = { title: string; level: string | null; published_at?: string; image_url?: string; small_image_url?: string }[];
 const answer = (news: News, ok = true) => ({
   ok,
   json: async () => ({
@@ -70,6 +70,7 @@ async function openMedier(news?: News) {
     }),
   };
 }
+const pictures = () => root.container.queryAll((e) => e.type === 'Image');
 const openAgainAfter = (time: number) => act(async () => {
   jest.setSystemTime(Date.now() + time);
   mockOpen();
@@ -89,7 +90,7 @@ test('the newest article is the big one, and all have a date', async () => {
   const medier = await openMedier(FOUR);
 
   expect(medier.text()).toContain('NyheterSnø i HamarA2 · i dag 09.14Diskuter med RoDLes hos NRK');
-  expect(medier.text()).toContain('Toget er fulltA207.40Åpent på søndagB1i gårIsen smelterB228. des.');
+  expect(medier.text()).toContain('Toget er fulltA2 · i dag 07.40Åpent på søndagB1 · i gårIsen smelterB2 · 28. des.');
 });
 
 // Given an article without a date, and one without a level
@@ -102,6 +103,36 @@ test('a missing date or level is left out', async () => {
 
   expect(medier.text()).toContain('Uten nivåi dag 09.14Diskuter');
   expect(medier.text()).toMatch(/Uten datoA2$/);
+});
+
+// Given articles with a big and a small picture, one with only a big one, and one without
+// When Medier opens
+// Then the first one shows the big picture, and the list the small ones. The article without gets no empty box
+test('every article has its own picture', async () => {
+  await openMedier([
+    { title: 'Snø', level: 'A2', image_url: 'snow-1600.jpg', small_image_url: 'snow-640.jpg' },
+    { title: 'Toget', level: 'A2', image_url: 'train-1600.jpg', small_image_url: 'train-640.jpg' },
+    { title: 'Isen', level: 'B1', image_url: 'ice.jpg' },
+    { title: 'Uten', level: 'B2' },
+  ]);
+
+  expect(pictures().map((picture) => picture.props.source)).toEqual(['snow-1600.jpg', 'train-640.jpg', 'ice.jpg']);
+});
+
+// Given a picture that can't be loaded
+// When the news is fetched again later
+// Then the article had no empty box in the meantime, and the picture gets a new try
+test('a picture that fails goes away until next time', async () => {
+  const news: News = [{ title: 'Snø', level: 'A2' }, { title: 'Toget', level: 'A2', image_url: 'train.jpg' }];
+  const medier = await openMedier(news);
+
+  await act(async () => { pictures()[0].props.onError(); });
+  expect(pictures()).toEqual([]);
+  expect(medier.shows('Toget')).toBe(true);
+
+  mockFetch.mockResolvedValueOnce(answer(news));
+  await openAgainAfter(2 * MINUTE);
+  expect(pictures()).toHaveLength(1);
 });
 
 // Given an article from last New Year's Eve

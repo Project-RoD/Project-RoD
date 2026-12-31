@@ -83,13 +83,15 @@ def init_db():
         level TEXT,
         source TEXT,
         created_at TEXT,
-        published_at TEXT
+        published_at TEXT,
+        small_image_url TEXT
     )
     """)
-    # Databases made before v0.10 don't have the date yet
+    # Databases made before v0.10 don't have these yet
     columns = [row["name"] for row in cursor.execute("PRAGMA table_info(media_cache)")]
-    if "published_at" not in columns:
-        cursor.execute("ALTER TABLE media_cache ADD COLUMN published_at TEXT")
+    for column in ("published_at", "small_image_url"):
+        if column not in columns:
+            cursor.execute(f"ALTER TABLE media_cache ADD COLUMN {column} TEXT")
     
     conn.commit()
     conn.close()
@@ -365,11 +367,13 @@ def save_media_item(item: Dict):
     cursor = conn.cursor()
     try:
         cursor.execute("""
-            INSERT INTO media_cache (link, title, summary, image_url, level, source, created_at, published_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(link) DO UPDATE SET image_url = excluded.image_url, published_at = excluded.published_at
+            INSERT INTO media_cache (link, title, summary, image_url, level, source, created_at, published_at,
+                                     small_image_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(link) DO UPDATE SET image_url = excluded.image_url, published_at = excluded.published_at,
+                                            small_image_url = excluded.small_image_url
         """, (item['link'], item['title'], item['summary'], item['image_url'], item['level'], item['source'],
-              datetime.now().isoformat(), item['published_at']))
+              datetime.now().isoformat(), item['published_at'], item['small_image_url']))
         conn.commit()
     finally:
         conn.close()
