@@ -7,7 +7,7 @@ import { groupOf, whenText } from '../utils/dates';
 import type { SavedChat } from '../utils/talk_api';
 
 const mockRouter = { back: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true };
-jest.mock('expo-router', () => ({ get router() { return mockRouter; } }));
+jest.mock('expo-router', () => ({ get router() { return mockRouter; }, useNavigation: () => ({}) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('react-native-reanimated', () => ({ __esModule: true, default: { View: 'View' }, useReducedMotion: () => false }));
 jest.mock('../components/Sky', () => ({ Sky: () => null, Floating: 'View' }));
