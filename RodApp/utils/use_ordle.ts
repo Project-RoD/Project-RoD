@@ -46,7 +46,7 @@ async function countPractice(game: Game) {
 
 /** Today's Ordle, or null until it is read. After midnight, the new word comes the next time you open it. */
 export function useOrdle() {
-  const [game, setGame] = useState<Game | null>(null);
+  const [game, setGame] = useState(current); // Yesterday's game is replaced right away
 
   useFocusEffect(useCallback(() => {
     const open = async () => {
