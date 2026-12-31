@@ -4,7 +4,8 @@ import { getChats, renameChat } from './talk_api';
 
 export type Chat = {
   id: number;
-  title: string;
+  /** null until RoD or the user has given it a name */
+  title: string | null;
   lastMessage: string;
   lastUsed: Date;
   /** The new name is here, but not saved. The user can try again */
@@ -55,7 +56,7 @@ export function useChats() {
   const startName = ({ id, title }: Chat) => {
     if (writing?.id === id) return;
     finishName();
-    setWriting({ id, name: title });
+    setWriting({ id, name: title ?? '' });
   };
 
   const switchRenaming = () => {
@@ -74,6 +75,6 @@ export function useChats() {
       .filter(({ data }) => data.length > 0),
     isRenaming, writing, load, switchRenaming, startName, finishName,
     writeName: (name: string) => setWriting(writing && { ...writing, name }),
-    saveAgain: ({ id, title }: Chat) => save(id, title),
+    saveAgain: ({ id, title }: Chat) => title && save(id, title),
   };
 }

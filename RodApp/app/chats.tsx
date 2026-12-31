@@ -119,7 +119,8 @@ type ChatRowProps = {
 
 function ChatRow({ chat, isRenaming, name, onPress, onWrite, onFinish, onSaveAgain }: ChatRowProps) {
   const { chats: texts, talk, dates } = useTexts();
-  const { title, lastMessage, lastUsed, notSaved } = chat;
+  const { lastMessage, lastUsed, notSaved } = chat;
+  const title = chat.title ?? texts.newChat;
   const when = whenText(lastUsed, dates);
   const fade = (shown: boolean) => ({
     opacity: shown ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: '0.3s' as const,
@@ -139,6 +140,8 @@ function ChatRow({ chat, isRenaming, name, onPress, onWrite, onFinish, onSaveAga
             value={name}
             onChangeText={onWrite}
             onSubmitEditing={onFinish}
+            placeholder={texts.newChat}
+            placeholderTextColor={colors.textQuiet}
             maxLength={LONGEST_NAME}
             accessibilityLabel={texts.nameOfChat}
             returnKeyType="done"

@@ -12,6 +12,7 @@ from src.services.textgen_service import get_rod_response
 from src.services.stt_service import speech_to_text, UnusableRecording
 from src.services.tts_service import text_to_speech
 from src.services.grammar_check_service import analyze_grammar, changes_words
+from src.services.title_service import make_title
 import src.services.media_service as media
 
 app = FastAPI()
@@ -106,6 +107,16 @@ async def run_grammar_check(msg_id: int, history: List[Dict], user_text: str, ai
     else:
         print("✅ Message looks good.")
 
+async def give_title(conversation_id: int):
+    """
+    Background Task: Names a chat by its topic, when there is enough to go by.
+    """
+    if not db.needs_title(conversation_id):
+        return
+    title = await make_title(db.get_chat_history(conversation_id))
+    if title:
+        db.add_title(conversation_id, title)
+
 @app.post("/chat")
 async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
     """
@@ -180,7 +191,7 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
     # 6. Save AI Response
     db.add_message(conversation_id, "assistant", response_text, translation)
 
-    # 7. Trigger Background Check
+    # 7. Trigger Background Checks
     context_history = history_dicts[:-1] 
     
     background_tasks.add_task(
@@ -191,6 +202,7 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
         response_text,
         user_level 
     )
+    background_tasks.add_task(give_title, conversation_id)
 
     return {
         "role": "assistant", 

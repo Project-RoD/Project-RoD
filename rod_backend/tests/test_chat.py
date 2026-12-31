@@ -226,12 +226,12 @@ def test_trying_again_does_not_repeat_the_message(app, rod, talking):
 @WRITE_OR_TALK
 def test_a_failed_first_message_leaves_no_empty_chat(app, rod, talking):
     app.choose_level("B1")
-    app.chat("Jeg liker fotball")
+    older = app.chat("Jeg liker fotball")["conversation_id"]
     rod.is_down = True
 
     app.send("Hei", new_chat=True, talking=talking)
 
-    assert [chat["title"] for chat in app.history()] == ["Jeg liker fotball"]
+    assert [chat["id"] for chat in app.history()] == [older]
 
 
 # Given two chats
