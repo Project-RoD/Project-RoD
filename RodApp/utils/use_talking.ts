@@ -12,6 +12,8 @@ import { getVoice, getWords } from './talk_api';
 
 export type Message = {
   key: string;
+  /** The number it's saved with. Not there until RoD has answered */
+  id?: number;
   you: boolean;
   text: string;
   /** English, only for RoD's newest reply at A1 */
@@ -51,6 +53,7 @@ export function useTalking({ greeting, onLevel }: Options) {
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
   const [phase, setPhaseState] = useState<Phase>('loading');
   const [messages, setMessages] = useState<Message[]>([]);
+  const [conversationId, setConversationId] = useState<number | null>(null);
   const [wordsShown, setWordsShown] = useState(0); // Of the newest message, while it lights up
   const [quiet, setQuiet] = useState(false);
   const [problem, setProblem] = useState<'notHeard' | 'notSent' | null>(null);
@@ -77,9 +80,10 @@ export function useTalking({ greeting, onLevel }: Options) {
       const { status } = await getRecordingPermissionsAsync();
       if (!isOpen.current) return;
       chat.current = current;
+      setConversationId(current.conversationId);
       setMessages(saved.length
-        ? saved.map(({ role, content, translation }, i) => ({
-          key: `saved-${i}`, you: role === 'user', text: content, translation: i === saved.length - 1 ? translation : null,
+        ? saved.map(({ id, role, content, translation }, i) => ({
+          key: `saved-${i}`, id, you: role === 'user', text: content, translation: i === saved.length - 1 ? translation : null,
         }))
         : [{ key: 'greeting', you: false, text: greeting }]);
       setPhase(status === 'denied' ? 'noMic' : 'ready');
@@ -208,8 +212,9 @@ export function useTalking({ greeting, onLevel }: Options) {
       const [reply] = await Promise.all([getReply(target, message), wordsAreShown]);
       if (!isOpen.current) return;
       chat.current = { ...target, conversationId: reply.conversationId };
+      setConversationId(reply.conversationId);
       setMessages((before) => [
-        ...before.map((old) => ({ ...old, translation: null })),
+        ...before.map((old) => ({ ...old, id: old.key === message.key ? reply.messageId : old.id, translation: null })),
         { key: newKey(), you: false, text: reply.text, translation: reply.translation },
       ]);
       setWordsShown(0);
@@ -293,5 +298,7 @@ export function useTalking({ greeting, onLevel }: Options) {
     };
   }, []);
 
-  return { phase, messages, wordsShown, quiet, problem, press, release, finish, cancel, tryAgain, load };
+  return {
+    phase, conversationId, messages, wordsShown, quiet, problem, press, release, finish, cancel, tryAgain, load,
+  };
 }

@@ -27,6 +27,8 @@ export type Space = {
   bottom: number;
   /** How much higher the newest message stands, to make room for its translation */
   lift: number;
+  /** How much higher the big message stands, to make room for a long reason under it */
+  raise: number;
   /** While someone is about to say something, every message is already one step older */
   waiting: boolean;
 };
@@ -99,8 +101,21 @@ export function placeMessages(blocks: Block[], space: Space, scroll: Scroll): Pl
     end -= height * scale + gapAbove(age, big, space);
   }
   const lift = space.lift * (1 - Math.min(1, Math.max(0, big)));
-  const move = space.bottom - lift + inside - between(ends, big);
+  const move = space.bottom - lift - space.raise + inside - between(ends, big);
   return places.map((place) => ({ ...place, top: place.top + move }));
+}
+
+const FINGER = 8; // You don't have to hit the words exactly
+
+/** The age of the message at a place on the screen, or -1. */
+export function messageAt(x: number, y: number, blocks: Block[], places: Record<string, Place>): number {
+  'worklet';
+  return blocks.findIndex(({ key, height, right }) => {
+    const place = places[key];
+    if (!place) return false;
+    const { left, top, scale } = place;
+    return x > left - FINGER && x < left + right * scale + FINGER && y > top - FINGER && y < top + height * scale + FINGER;
+  });
 }
 
 // The whole conversation is also one long line, measured in how far a finger has to move. 0 is the newest message.

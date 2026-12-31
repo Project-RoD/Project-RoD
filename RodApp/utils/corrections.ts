@@ -143,21 +143,28 @@ export type Piece = Size & {
 };
 
 /** Puts words on lines, as in ordinary text. */
-export function placeWords(pieces: Piece[], maxWidth: number): Size & { places: { left: number; top: number }[] } {
+export function placeWords(pieces: Piece[], maxWidth: number) {
   const places: { left: number; top: number }[] = [];
-  let left = 0, top = 0, lineHeight = 0, widest = 0;
+  let left = 0, top = 0, lineHeight = 0, right = 0, wraps = false;
   for (const { width, height, space, hangs } of pieces) {
     if (left > 0 && !hangs && left + space + width > maxWidth) {
       top += lineHeight;
       left = 0;
       lineHeight = 0;
-      widest = maxWidth; // As in ordinary text
+      wraps = true;
     }
     if (left > 0) left += space;
     places.push({ left, top });
     left += width;
-    widest = Math.max(widest, left);
+    right = Math.max(right, left);
     lineHeight = Math.max(lineHeight, height);
   }
-  return { places, width: widest, height: top + lineHeight };
+  return {
+    places,
+    height: top + lineHeight,
+    /** Text on more than one line takes up all the room it can get */
+    width: wraps ? Math.max(maxWidth, right) : right,
+    /** Where the longest line ends */
+    right,
+  };
 }
