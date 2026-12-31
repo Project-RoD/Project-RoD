@@ -32,3 +32,8 @@ export function publishedText(date: Date, texts: Texts['dates'], now = new Date(
   if (days <= 0) return `${texts.today} ${timeOf(date)}`;
   return days === 1 ? texts.yesterday : `${date.getDate()}. ${texts.months[date.getMonth()]}`;
 }
+
+/** At the top of Hjem, such as "Tirsdag 29. desember". */
+export const longDate = (date: Date, { longDays, longMonths }: Texts['dates']) => (
+  `${longDays[date.getDay()]} ${date.getDate()}. ${longMonths[date.getMonth()]}`
+);

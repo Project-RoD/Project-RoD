@@ -4,7 +4,7 @@ import type { SavedCorrection } from './corrections';
 import { CurrentChat } from './current_chat';
 import { getOrCreateUserId } from './user_manager';
 
-// What Snakk and Skriv ask the backend for. Everything here throws if it fails.
+// What the app asks the backend for. Everything here throws if it fails.
 
 const LONGEST_WAIT = 40 * 1000; // The buttons are hidden while RoD thinks, so it must not wait forever
 
@@ -76,6 +76,17 @@ export async function getNews(): Promise<Article[]> {
     smallPicture: article.small_image_url ?? article.image_url, level: article.level,
     published: article.published_at ? new Date(article.published_at) : null,
   }));
+}
+
+/** How many days in a row the user has practised. */
+export async function getStreak(): Promise<number> {
+  const { id } = await getOrCreateUserId();
+  return (await read(await ask(`${ENDPOINTS.USER_STREAK}/${id}`))).streak;
+}
+
+export async function getLevel(): Promise<string> {
+  const { id } = await getOrCreateUserId();
+  return (await read(await ask(`${ENDPOINTS.USER_LEVEL}/${id}`))).level;
 }
 
 /** Counts today as a day with practice. Talking and writing with RoD already do. */

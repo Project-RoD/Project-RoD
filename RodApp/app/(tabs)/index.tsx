@@ -1,180 +1,126 @@
-import React, { useEffect, useState } from 'react';
-import { 
-  View, Text, StyleSheet, TouchableOpacity, Image, 
-  ScrollView, FlatList, ActivityIndicator, Linking 
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ENDPOINTS } from '../../constants/config';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { IconButton } from '../../components/Button';
+import { DayDots } from '../../components/DayDots';
+import { Icon } from '../../components/Icon';
+import { Floating, Sky } from '../../components/Sky';
+import { useExtraTop } from '../../components/TabTitle';
+import { Texts, useTexts } from '../../constants/texts';
+import { colors, type } from '../../constants/theme';
+import { longDate } from '../../utils/dates';
+import { Game, isFinished } from '../../utils/ordle';
+import type { Article } from '../../utils/talk_api';
+import { useLevel } from '../../utils/use_level';
+import { useNews } from '../../utils/use_news';
+import { useOnOpen } from '../../utils/use_on_open';
+import { useOrdle } from '../../utils/use_ordle';
+import { useStreak } from '../../utils/use_streak';
 
-interface Article {
-  title: string;
-  image_url: string;
-  link: string;
-  level: string | null; // null until it has been rated
-  summary: string;
-}
-
+/** Hjem: talk or write, read the news, or play today's Ordle. */
 export default function HomeScreen() {
-  const router = useRouter();
-  const [news, setNews] = useState<Article[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { home: texts, ordle, write, dates } = useTexts();
+  const extraTop = useExtraTop();
+  const streak = useStreak();
+  const level = useLevel();
+  const { articles, refresh, choose, setLevel } = useNews();
+  const { game } = useOrdle();
+  const [today, setToday] = useState(() => new Date());
+  useOnOpen(() => {
+    setToday(new Date());
+    refresh();
+  });
 
-  // Fetch News
-  useEffect(() => {
-    const init = async () => {
-      try {
-        const res = await fetch(ENDPOINTS.MEDIA_NEWS);
-        const data = await res.json();
-        setNews(data.articles || []);
-      } catch (e) {
-        console.error("Failed to load news", e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    init();
-  }, []);
-
-  const renderNewsItem = ({ item }: { item: Article }) => (
-    <TouchableOpacity 
-      style={styles.card} 
-      onPress={() => router.navigate('/media')} // Go to full Media Hub
-    >
-      <Image source={{ uri: item.image_url }} style={styles.cardImage} />
-      <View style={styles.cardOverlay}>
-        {item.level && (
-          <View style={styles.levelBadge}>
-              <Text style={styles.levelText}>{item.level}</Text>
-          </View>
-        )}
-        <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-      </View>
-    </TouchableOpacity>
-  );
+  const article = Array.isArray(articles) && level !== undefined ? pickArticle(articles, level) : undefined;
+  const openNews = () => {
+    if (article) {
+      setLevel(null); // Or it could be hidden by the level that was chosen last time
+      choose(article.link);
+    }
+    router.navigate('/media');
+  };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        
-        {/* 1. Header Section */}
-        <View style={styles.headerSection}>
-            <Text style={styles.greeting}>Hei! 👋</Text>
-            <Text style={styles.subGreeting}>Klar for å lære norsk?</Text>
+    <View style={styles.screen}>
+      <Sky clearBottom={320} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.page}>
+        <View style={[styles.top, { marginTop: 36 + extraTop }]}>
+          <Text style={[type.label, styles.soft]}>{longDate(today, dates)}</Text>
+          {streak !== null && <DayDots days={streak} />}
         </View>
 
-        {/* 2. Chat Button */}
-        <TouchableOpacity 
-            style={styles.chatButton} 
-            onPress={() => router.navigate('/chat')}
-        >
-            <Image 
-                source={require('../../assets/icons/chat_icon.png')} 
-                style={styles.chatBtnIcon} 
-            />
-            <Text style={styles.chatBtnText}>Chat med din AI-partner</Text>
-        </TouchableOpacity>
-
-        {/* 3. Media Carousel */}
-        <View style={styles.mediaSection}>
-            <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Media Hub - Siste Nytt</Text>
-                <TouchableOpacity onPress={() => router.navigate('/media')}>
-                    <Text style={styles.seeAll}>Se alle</Text>
-                </TouchableOpacity>
-            </View>
-            
-            {loading ? (
-                <ActivityIndicator color="#007AFF" style={{marginTop: 20}} />
-            ) : (
-                <FlatList
-                    horizontal
-                    data={news}
-                    renderItem={renderNewsItem}
-                    keyExtractor={(item) => item.link}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.carouselContent}
-                />
-            )}
+        <Floating move={12} style={styles.headline}>
+          <Text accessibilityRole="header" style={[type.headline, styles.text]}>
+            <Text style={styles.quiet}>{texts.hello}</Text>{`\n${texts.practise}`}
+          </Text>
+        </Floating>
+        <View style={styles.field}>
+          <Pressable accessibilityRole="button" onPress={() => router.navigate('/chat')} style={styles.write}>
+            <Text style={[type.body, styles.soft]}>{texts.field}</Text>
+          </Pressable>
+          <IconButton icon="sound" look="light" label={write.talk} onPress={() => router.navigate('/talk')}>
+            <Icon name="sound" size={22} color={colors.buttonText} lineWidth={2} />
+          </IconButton>
         </View>
 
+        <View style={styles.list}>
+          <HomeRow
+            label={texts.news}
+            title={article?.title ?? (articles === 'failed' ? texts.noNews : ' ')}
+            value={article?.level}
+            onPress={openNews}
+          />
+          <HomeRow label={ordle.title} {...describe(game, ordle)} onPress={() => router.navigate('/ordle')} />
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
+  );
+}
+
+/** The newest at the user's level, or just the newest. NRK writes nothing at A1, so A1 gets A2. */
+function pickArticle(articles: Article[], level: string | null): Article {
+  const newsLevel = level === 'A1' ? 'A2' : level;
+  return articles.find((article) => article.level === newsLevel) ?? articles[0];
+}
+
+function describe(game: Game | null, texts: Texts['ordle']) {
+  if (!game) return { title: ' ' };
+  if (isFinished(game)) return { title: texts.tomorrow };
+  return { title: texts.waiting, value: game.guesses.length > 0 ? texts.used(game.guesses.length) : undefined };
+}
+
+type HomeRowProps = { label: string; title: string; value?: string | null; onPress: () => void };
+
+function HomeRow({ label, title, value, onPress }: HomeRowProps) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <View style={styles.words}>
+        <Text style={[type.label, styles.quiet]}>{label}</Text>
+        <Text numberOfLines={2} style={[type.row, styles.text]}>{title}</Text>
+      </View>
+      {value && <Text style={[type.label, styles.soft]}>{value}</Text>}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
-  scrollContent: { paddingBottom: 40 },
-  
-  // Header
-  headerSection: { padding: 25 },
-  greeting: { fontSize: 32, fontWeight: 'bold', color: '#333' },
-  subGreeting: { fontSize: 18, color: '#666', marginTop: 5 },
-
-  // Chat Button
-  chatButton: {
-    backgroundColor: '#007AFF',
-    marginHorizontal: 20,
-    height: 120,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-    marginBottom: 40,
+  screen: { flex: 1, backgroundColor: colors.background },
+  page: { flexGrow: 1, paddingBottom: 36 },
+  top: { minHeight: 24, marginHorizontal: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headline: { marginTop: 'auto', paddingTop: 32, marginHorizontal: 24, marginBottom: 46 },
+  field: {
+    minHeight: 58, marginHorizontal: 16, paddingRight: 7, borderRadius: 29, backgroundColor: colors.field,
+    flexDirection: 'row', alignItems: 'center',
   },
-  chatBtnIcon: { width: 40, height: 40, tintColor: 'white', marginBottom: 10 },
-  chatBtnText: { color: 'white', fontSize: 20, fontWeight: 'bold' },
-
-  // Media Section
-  mediaSection: { },
-  sectionHeader: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    paddingHorizontal: 25,
-    marginBottom: 15 
+  write: { flex: 1, minHeight: 58, paddingLeft: 22, justifyContent: 'center' },
+  list: { marginTop: 34, marginHorizontal: 24 },
+  row: {
+    minHeight: 69, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 14,
+    borderTopWidth: 1, borderColor: colors.line,
   },
-  sectionTitle: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  seeAll: { color: '#007AFF', fontSize: 16 },
-
-  // Carousel
-  carouselContent: { paddingLeft: 25, paddingRight: 10, paddingBottom: 0 },
-  card: {
-    width: 200,
-    height: 250,
-    backgroundColor: 'white',
-    borderRadius: 16,
-    marginRight: 15,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 5,
-    elevation: 3,
-  },
-  cardImage: { width: '100%', height: '100%' },
-  cardOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(0,0,0,0.6)', // Dark gradient effect
-    padding: 12,
-    paddingTop: 30, // Space for gradient
-  },
-  cardTitle: { color: 'white', fontWeight: 'bold', fontSize: 14 },
-  levelBadge: {
-      position: 'absolute',
-      top: -140, // Push it to top right of card
-      right: 10,
-      backgroundColor: 'white',
-      paddingHorizontal: 8,
-      paddingVertical: 10,
-      borderRadius: 8,
-  },
-  levelText: { fontWeight: 'bold', fontSize: 12, color: '#007AFF' }
+  words: { flex: 1, gap: 2 },
+  pressed: { opacity: 0.7 },
+  text: { color: colors.text },
+  soft: { color: colors.textSoft },
+  quiet: { color: colors.textQuiet },
 });
