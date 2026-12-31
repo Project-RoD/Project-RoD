@@ -8,6 +8,10 @@ from src.services.textgen_service import get_system_prompt
 WRITE_OR_TALK = pytest.mark.parametrize("talking", [False, True], ids=["write", "talk"])
 
 
+def without_ids(messages):
+    return [{name: value for name, value in message.items() if name != "id"} for message in messages]
+
+
 # Given someone who has never used RoD
 # When they send "Hei"
 # Then they get RoD's reply, and both messages are saved
@@ -18,7 +22,7 @@ def test_first_message_gets_a_reply_and_is_saved(app, rod):
     reply = app.chat("Hei")
 
     assert reply["content"] == "Hei! Hva heter du?"
-    assert app.messages(reply["conversation_id"]) == [
+    assert without_ids(app.messages(reply["conversation_id"])) == [
         {"role": "user", "content": "Hei", "translation": None},
         {"role": "assistant", "content": "Hei! Hva heter du?", "translation": None},
     ]
@@ -112,7 +116,7 @@ def test_a1_gets_a_separate_translation(app, rod, talking):
 
     assert reply["content"] == "Så fint! Kjøpte du noe godt?"
     assert reply["translation"] == "How nice! Did you buy anything good?"
-    assert app.messages(reply["conversation_id"]) == [
+    assert without_ids(app.messages(reply["conversation_id"])) == [
         {"role": "user", "content": "Jeg var på butikken", "translation": None},
         {"role": "assistant", "content": "Så fint! Kjøpte du noe godt?",
          "translation": "How nice! Did you buy anything good?"},

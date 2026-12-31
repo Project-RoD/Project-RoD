@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 MISTAKE = json.dumps({
     "has_error": True,
     "correction": "Jeg går til butikken",
@@ -72,3 +74,51 @@ def test_corrections_stay_in_their_own_conversation(app, checker):
 
     assert len(app.corrections(first)) == 1
     assert app.corrections(second) == []
+
+
+# Given a conversation with a mistake in the second message
+# When the app gets the messages and the corrections
+# Then the correction points to that message, and the reply to it said the same number
+def test_a_correction_belongs_to_the_right_message(app, checker):
+    checker.answer = NO_MISTAKE
+    conversation = app.chat("Jeg gå til butikken")["conversation_id"]
+    checker.answer = MISTAKE
+    reply = app.chat("Jeg gå til butikken", conversation_id=conversation)
+
+    [correction] = app.corrections(conversation)
+
+    first, _, second, _ = app.messages(conversation)
+    assert correction["message_id"] == second["id"] == reply["user_message_id"]
+    assert second["id"] != first["id"]
+
+
+# Given a sentence where only capital letters or punctuation could be better
+# When the checker calls it a mistake
+# Then there is no correction, because nothing is wrong with the words
+@pytest.mark.parametrize("written, correction", [
+    ("jeg heter kari", "Jeg heter Kari."),
+    ("Hei jeg heter Kari", "Hei, jeg heter Kari!"),
+    ("Ja - det er fint", "Ja, det er fint."),
+])
+def test_capital_letters_and_punctuation_are_not_mistakes(app, checker, written, correction):
+    checker.answer = json.dumps({"has_error": True, "correction": correction, "explanation": "Capital letters."})
+
+    conversation = app.chat(written)["conversation_id"]
+
+    assert app.corrections(conversation) == []
+
+
+# Given a small mistake in how a word is written
+# When the checker finds it
+# Then it is a correction, also when it's only a space, a hyphen or an accent
+@pytest.mark.parametrize("written, correction", [
+    ("Jeg bor på en bonde gård", "Jeg bor på en bondegård"),
+    ("Send meg en epost", "Send meg en e-post"),
+    ("Jeg vil ha en kafe", "Jeg vil ha en kafé"),
+])
+def test_small_spelling_mistakes_are_corrections(app, checker, written, correction):
+    checker.answer = json.dumps({"has_error": True, "correction": correction, "explanation": "Spelling."})
+
+    conversation = app.chat(written)["conversation_id"]
+
+    assert len(app.corrections(conversation)) == 1

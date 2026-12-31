@@ -34,9 +34,9 @@ function answerLater() {
   return { answer: () => act(async () => answer(ANSWER)), fail: () => act(async () => fail()) };
 }
 
-const ANSWER: Answer = { text: 'Så fint!', translation: 'How nice!', conversationId: 0 };
+const ANSWER: Answer = { text: 'Så fint!', translation: 'How nice!', conversationId: 0, messageId: 12 };
 const SAVED: SavedMessage[] = [
-  { role: 'user', content: 'Hei' }, { role: 'assistant', content: 'Hei, Kari!', translation: 'Hi, Kari!' },
+  { id: 10, role: 'user', content: 'Hei' }, { id: 11, role: 'assistant', content: 'Hei, Kari!', translation: 'Hi, Kari!' },
 ];
 
 let skriv: ReturnType<typeof useWriting>;
@@ -310,4 +310,17 @@ test('a chat that is gone becomes a new chat', async () => {
 
   expect(texts()).toEqual(['Hei!']);
   expect((await getCurrentChat()).conversationId).toBeNull();
+});
+
+// Given an old chat, and a new message in it
+// When RoD answers
+// Then every message has the number it's saved with, so a correction ends up in the right one
+test('messages know the number they are saved with', async () => {
+  await openChat(40);
+  await open();
+  await send('Jeg skal butikken');
+
+  expect(skriv.messages.map(({ text, id }) => [text, id])).toEqual([
+    ['Hei', 10], ['Hei, Kari!', 11], ['Jeg skal butikken', 12], ['Så fint!', undefined],
+  ]);
 });

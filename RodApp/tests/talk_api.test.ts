@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
-import { getAnswer, getMessages, getVoice, getWords } from '../utils/talk_api';
+import { getAnswer, getCorrections, getMessages, getVoice, getWords } from '../utils/talk_api';
 
 jest.mock('../constants/config', () => ({
-  ENDPOINTS: { CHAT: '/chat', GET_CHAT: '/chat', TRANSCRIBE: '/transcribe', SYNTHESIZE: '/synthesize' },
+  ENDPOINTS: {
+    CHAT: '/chat', GET_CHAT: '/chat', TRANSCRIBE: '/transcribe', SYNTHESIZE: '/synthesize', FEEDBACK: '/feedback',
+  },
 }));
 jest.mock('../utils/user_manager', () => ({ getOrCreateUserId: async () => ({ id: 'kari' }) }));
 jest.mock('expo-file-system', () => ({ File: class {} }));
@@ -23,9 +25,11 @@ afterEach(() => { jest.useRealTimers(); });
 // When they send something
 // Then the backend is told if they are talking, because RoD keeps it short then
 test('RoD knows if you are talking or writing', async () => {
-  reply(200, { content: 'Hei!', translation: 'Hi!', conversation_id: 7 });
+  reply(200, { content: 'Hei!', translation: 'Hi!', conversation_id: 7, user_message_id: 3 });
 
-  expect(await getAnswer(chat, 'Hei', true)).toEqual({ text: 'Hei!', translation: 'Hi!', conversationId: 7 });
+  expect(await getAnswer(chat, 'Hei', true)).toEqual({
+    text: 'Hei!', translation: 'Hi!', conversationId: 7, messageId: 3,
+  });
   expect(JSON.parse(mockFetch.mock.calls[0][1]!.body as string)).toMatchObject({
     user_id: 'kari', message: 'Hei', talking: true, force_new: true,
   });
@@ -52,6 +56,7 @@ test('nothing to hear and no such chat are not failures', async () => {
 test.each([
   ['the words', () => getWords('recording.m4a')], ['the answer', () => getAnswer(chat, 'Hei', true)],
   ['the voice', () => getVoice('Hei')], ['the messages', () => getMessages(7)],
+  ['the corrections', () => getCorrections(7)],
 ])('asking for %s fails when the backend is down', async (_what, ask) => {
   reply(502, { detail: 'Not working right now' });
 
@@ -71,4 +76,18 @@ test('RoD never thinks forever', async () => {
   await jest.advanceTimersByTimeAsync(41_000);
 
   await failed;
+});
+
+// Given a chat with a correction
+// When the app asks for the corrections
+// Then it knows which message it belongs to
+test('a correction comes with the number of its message', async () => {
+  reply(200, { feedback: [{
+    message_id: 3, user_text: 'Jeg skal butikken', correction: 'Jeg skal til butikken', explanation: 'You go to a place.',
+  }] });
+
+  expect(await getCorrections(7)).toEqual([
+    { messageId: 3, said: 'Jeg skal butikken', right: 'Jeg skal til butikken', reason: 'You go to a place.' },
+  ]);
+  expect(mockFetch.mock.calls[0][0]).toBe('/feedback/7?user_id=kari');
 });

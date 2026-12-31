@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
@@ -66,6 +67,14 @@ Format:
 }
 """
     
+
+def _only_words(text: str) -> str:
+    # A hyphen inside a word is spelling, so that one stays
+    return " ".join(re.sub(r"[^\w\s-]|_|(?<!\w)-|-(?!\w)", " ", text).lower().split())
+
+def changes_words(user_text: str, correction: str) -> bool:
+    """False if only capital letters or punctuation differ. That isn't worth a correction."""
+    return _only_words(user_text) != _only_words(correction)
 
 async def analyze_grammar(history: list, current_user_text: str, current_ai_response: str, level: str = 'A1'):
     """

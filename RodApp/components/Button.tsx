@@ -1,4 +1,6 @@
+import { ReactNode } from 'react';
 import { ColorValue, Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { colors, type } from '../constants/theme';
 import { Icon, IconName } from './Icon';
 
@@ -58,10 +60,14 @@ type IconButtonProps = {
   disabled?: boolean;
   color?: ColorValue;
   iconSize?: number;
+  /** Drawn instead of the icon */
+  children?: ReactNode;
 };
 
 /** A button with only an icon. */
-export function IconButton({ icon, label, onPress, look = 'plain', disabled = false, color, iconSize }: IconButtonProps) {
+export function IconButton({
+  icon, label, onPress, look = 'plain', disabled = false, color, iconSize, children,
+}: IconButtonProps) {
   const { size, background, ...drawn } = looks[look];
   return (
     <Pressable
@@ -76,8 +82,39 @@ export function IconButton({ icon, label, onPress, look = 'plain', disabled = fa
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} size={iconSize ?? drawn.iconSize} color={color ?? drawn.color} lineWidth={drawn.lineWidth} />
+      {children ?? (
+        <Icon name={icon} size={iconSize ?? drawn.iconSize} color={color ?? drawn.color} lineWidth={drawn.lineWidth} />
+      )}
     </Pressable>
+  );
+}
+
+type ChangingIconButtonProps = {
+  /** The one that is there first, and the one it changes to */
+  icons: [IconName, IconName];
+  isChanged: boolean;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+};
+
+/** The light button in a text field. One icon fades softly into the other. */
+export function ChangingIconButton({ icons: [first, second], isChanged, ...button }: ChangingIconButtonProps) {
+  const { color, iconSize, lineWidth } = looks.light;
+  const soft = (isShown: boolean, hidden: ViewStyle['transform'], shown: ViewStyle['transform']) => ({
+    opacity: isShown ? 1 : 0,
+    transform: isShown ? shown : hidden,
+    transitionProperty: ['opacity' as const, 'transform' as const],
+    transitionDuration: '0.25s' as const,
+  });
+  const icon = (name: IconName) => <Icon name={name} size={iconSize} color={color} lineWidth={lineWidth} />;
+  return (
+    <IconButton {...button} icon={first} look="light">
+      <Animated.View style={soft(!isChanged, [{ scale: 0.6 }], [{ scale: 1 }])}>{icon(first)}</Animated.View>
+      <Animated.View style={[styles.onTop, soft(isChanged, [{ translateY: 6 }], [{ translateY: 0 }])]}>
+        {icon(second)}
+      </Animated.View>
+    </IconButton>
   );
 }
 
@@ -96,6 +133,7 @@ const styles = StyleSheet.create({
   textButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   textButtonText: { color: colors.textSoft, textAlign: 'center' },
   icon: { alignItems: 'center', justifyContent: 'center' },
+  onTop: { position: 'absolute' }, // The button puts both in the middle
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.35 },
 });

@@ -56,6 +56,8 @@ const norwegian = {
     send: 'Send',
     talk: 'Snakk med RoD',
     rodWrites: 'RoD skriver',
+    saidWithMistake: 'Du, med en rettelse:',
+    rightVersion: 'Riktig:',
   },
 };
 

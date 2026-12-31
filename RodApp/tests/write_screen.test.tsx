@@ -3,19 +3,24 @@ import { act } from 'react';
 import { StyleSheet } from 'react-native';
 import { createRoot, TestInstance } from 'test-renderer';
 import WriteScreen from '../app/chat';
+import { compare, Correction } from '../utils/corrections';
 import type { useWriting } from '../utils/use_writing';
 
 const mockRouter = {
   replace: jest.fn(), push: jest.fn(), back: jest.fn(), hasHistory: true, canGoBack: () => mockRouter.hasHistory,
 };
 jest.mock('expo-router', () => ({ get router() { return mockRouter; } }));
-jest.mock('react-native-reanimated', () => ({ __esModule: true, default: { View: 'View' }, useReducedMotion: () => false }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true, default: { View: 'View', Text: 'Text' }, useReducedMotion: () => false, cubicBezier: () => 'ease',
+}));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('../components/Sky', () => ({ Sky: () => null, Floating: 'View' }));
 jest.mock('../components/OldCorrections', () => ({ OldCorrections: () => null }));
 
 const mockVoice = { isOn: false, toggle: jest.fn(), read: jest.fn(), stop: jest.fn() };
 jest.mock('../utils/use_voice', () => ({ useVoice: () => mockVoice }));
+let mockCorrections: Record<number, Correction | null> = {};
+jest.mock('../utils/use_corrections', () => ({ useCorrections: () => mockCorrections }));
 let mockWriting: ReturnType<typeof useWriting>;
 jest.mock('../utils/use_writing', () => ({ useWriting: () => mockWriting }));
 
@@ -24,6 +29,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRouter.hasHistory = true;
   mockVoice.isOn = false;
+  mockCorrections = {};
   mockWriting = {
     phase: 'ready', chat: null, draft: '', waiting: false, canSend: true,
     messages: [{ key: 'a', you: false, text: 'Kjøpte du noe?', translation: 'Did you buy anything?' }, yours],
@@ -121,4 +127,26 @@ test('the back arrow goes to where the conversation was opened', async () => {
   mockRouter.hasHistory = false;
   await tap(named(await show(), 'Tilbake')[0]);
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
+});
+
+// Given two messages, and a correction for the first one
+// When the user taps that message, and then taps it again
+// Then it shows the right version and the reason, and goes back. The other message does nothing
+test('tap a message with a mistake to see the right version', async () => {
+  const wrong = 'Jeg skal butikken', right = 'Jeg skal til butikken';
+  mockWriting = { ...mockWriting, messages: [{ key: 'a', id: 3, you: true, text: wrong }, { ...yours, id: 5 }] };
+  mockCorrections = { 3: compare({ said: wrong, right, reason: 'You go to a place.' }) };
+  const screen = await show();
+  const reasonIsHidden = () => screen.queryAll((e) => (
+    e.props.accessibilityElementsHidden === true && words(e) === 'You go to a place.'
+  )).length === 1;
+  expect(named(screen, `Du: ${yours.text}`)).toHaveLength(1);
+  expect(reasonIsHidden()).toBe(true);
+
+  await tap(named(screen, `Du, med en rettelse: ${wrong}`)[0]);
+  expect(reasonIsHidden()).toBe(false);
+
+  await tap(named(screen, `Riktig: ${right}`)[0]);
+  expect(named(screen, `Du, med en rettelse: ${wrong}`)).toHaveLength(1);
+  expect(reasonIsHidden()).toBe(true);
 });

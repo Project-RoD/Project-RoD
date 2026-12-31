@@ -99,7 +99,9 @@ beforeEach(() => {
   mockChat = { key: 'a', conversationId: null, article: null, lastUsed: 0 };
   Object.values(mockApi).forEach((ask) => ask.mockReset());
   mockApi.getWords.mockResolvedValue('Jeg var ute');
-  mockApi.getAnswer.mockResolvedValue({ text: 'Så fint! Hvor?', translation: 'How nice! Where?', conversationId: 7 });
+  mockApi.getAnswer.mockResolvedValue({
+    text: 'Så fint! Hvor?', translation: 'How nice! Where?', conversationId: 7, messageId: 1,
+  });
   mockApi.getVoice.mockResolvedValue({
     url: 'voice.mp3',
     words: [{ text: 'Så', start: 0, end: 0.3 }, { text: 'fint!', start: 0.4, end: 0.8 }, { text: 'Hvor?', start: 1.5, end: 1.9 }],
@@ -346,7 +348,9 @@ test.each(['denied', 'undetermined'] as const)('no microphone (%s)', async (stat
 // Then the conversation goes on, and everything said is there
 test('the conversation goes on where you left it', async () => {
   mockChat.conversationId = 7;
-  mockApi.getMessages.mockResolvedValue([{ role: 'user', content: 'Hei' }, { role: 'assistant', content: 'Hei, Kari!' }]);
+  mockApi.getMessages.mockResolvedValue([
+    { id: 1, role: 'user', content: 'Hei' }, { id: 2, role: 'assistant', content: 'Hei, Kari!' },
+  ]);
   await open();
 
   expect(talk.messages).toMatchObject([{ you: true, text: 'Hei' }, { you: false, text: 'Hei, Kari!' }]);
@@ -358,8 +362,9 @@ test('the conversation goes on where you left it', async () => {
 test('only the newest message is translated in Snakk', async () => {
   mockChat.conversationId = 7;
   mockApi.getMessages.mockResolvedValue([
-    { role: 'assistant', content: 'Hei!', translation: 'Hi!' }, { role: 'user', content: 'Hei', translation: null },
-    { role: 'assistant', content: 'Hva skjer?', translation: 'What is up?' },
+    { id: 3, role: 'assistant', content: 'Hei!', translation: 'Hi!' },
+    { id: 4, role: 'user', content: 'Hei', translation: null },
+    { id: 5, role: 'assistant', content: 'Hva skjer?', translation: 'What is up?' },
   ]);
   await open();
 
@@ -371,7 +376,8 @@ test('only the newest message is translated in Snakk', async () => {
 // Then it says so, instead of looking like an empty chat
 test('a chat that does not load can be tried again', async () => {
   mockChat.conversationId = 7;
-  mockApi.getMessages.mockRejectedValueOnce(new Error('No connection')).mockResolvedValueOnce([{ role: 'user', content: 'Hei' }]);
+  mockApi.getMessages.mockRejectedValueOnce(new Error('No connection'))
+    .mockResolvedValueOnce([{ id: 6, role: 'user', content: 'Hei' }]);
   await open();
   expect(talk.phase).toBe('failed');
 
@@ -389,7 +395,7 @@ test('leaving stops the voice', async () => {
   await tap();
   await act(async () => { talk.finish(); });
   await act(async () => { root.unmount(); });
-  answer({ text: 'Hei', translation: null, conversationId: 7 });
+  answer({ text: 'Hei', translation: null, conversationId: 7, messageId: 1 });
   await wait(1000);
 
   expect(mockApi.getVoice).not.toHaveBeenCalled();

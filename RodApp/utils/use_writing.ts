@@ -6,6 +6,8 @@ import { askRod, keptFor, openConversation } from './sending';
 
 export type WrittenMessage = {
   key: string;
+  /** The number it's saved with. Not there until RoD has answered */
+  id?: number;
   you: boolean;
   text: string;
   /** English, at A1 */
@@ -49,8 +51,8 @@ export function useWriting({ greeting, articleQuestion, onAnswer }: Options) {
       const { notSent, draft: written } = keptFor(opened.chat);
       const { article, conversationId } = opened.chat;
       const said: WrittenMessage[] = [
-        ...opened.saved.map(({ role, content, translation }, i) => (
-          { key: `saved-${i}`, you: role === 'user', text: content, translation }
+        ...opened.saved.map(({ id, role, content, translation }, i) => (
+          { key: `saved-${i}`, id, you: role === 'user', text: content, translation }
         )),
         ...notSent.map((message) => ({ ...message, you: true, notSent: true })),
       ];
@@ -89,7 +91,8 @@ export function useWriting({ greeting, articleQuestion, onAnswer }: Options) {
     }
     show({ ...target, conversationId: answer.conversationId });
     setMessages((before) => [
-      ...before, { key: newKey(), you: false, text: answer.text, translation: answer.translation },
+      ...before.map((old) => (old.key === message.key ? { ...old, id: answer.messageId } : old)),
+      { key: newKey(), you: false, text: answer.text, translation: answer.translation },
     ]);
     onAnswer(answer.text);
   };
