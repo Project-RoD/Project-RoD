@@ -3,31 +3,32 @@ import { useFocusEffect } from 'expo-router';
 import type { Correction } from './corrections';
 import { readItem, saveItem } from './storage';
 
-// Messages get higher and higher numbers, so the newest one you have seen a correction for is all we need to remember
-const KEY = 'rod_corrections_seen_v1';
-let seen: number | null = null;
+// The numbers of the messages whose corrections you have seen. Only the highest one isn't enough:
+// a newer correction in one chat says nothing about an older one in another
+const KEY = 'rod_corrections_seen_v2';
+let seen: ReadonlySet<number> | null = null;
 
-async function getSeen(): Promise<number> {
+async function getSeen(): Promise<ReadonlySet<number>> {
   try {
-    seen ??= Number(await readItem(KEY)) || 0;
+    seen ??= new Set<number>(JSON.parse(await readItem(KEY) ?? '[]'));
   } catch (e) {
     console.warn('Could not read which corrections are seen', e);
   }
-  return seen ?? 0;
+  return seen ?? new Set();
 }
 
-/** Call this when the user looks at the list. */
+/** Call this when the list shows these corrections. */
 export async function markSeen(messageIds: number[]) {
-  const newest = Math.max(await getSeen(), ...messageIds);
-  if (newest === seen) return;
-  seen = newest;
-  await saveItem(KEY, String(newest)).catch((e) => console.warn('Could not save which corrections are seen', e));
+  const before = await getSeen();
+  if (messageIds.every((id) => before.has(id))) return;
+  seen = new Set([...before, ...messageIds]);
+  await saveItem(KEY, JSON.stringify([...seen])).catch((e) => console.warn('Could not save which corrections are seen', e));
 }
 
 /** If there is a correction the user hasn't looked at in the list yet. */
 export function useHasNew(corrections: Record<number, Correction | null>): boolean {
-  const [newestSeen, setNewestSeen] = useState<number | null>(null);
-  useFocusEffect(useCallback(() => { getSeen().then(setNewestSeen); }, []));
-  return newestSeen !== null
-    && Object.entries(corrections).some(([id, correction]) => correction && Number(id) > newestSeen);
+  const [known, setKnown] = useState<ReadonlySet<number> | null>(null);
+  useFocusEffect(useCallback(() => { getSeen().then(setKnown); }, []));
+  return known !== null
+    && Object.entries(corrections).some(([id, correction]) => correction && !known.has(Number(id)));
 }

@@ -19,12 +19,10 @@ type Item = SavedCorrection & { correction: Correction };
 async function getItems(chat: string | undefined): Promise<Item[] | 'failed'> {
   try {
     const saved = chat === 'new' ? [] : await getCorrections(chat ? Number(chat) : null);
-    const worthShowing = saved.flatMap((one) => {
+    return saved.flatMap((one) => {
       const correction = compare(one);
       return correction ? [{ ...one, correction }] : [];
     });
-    markSeen(worthShowing.map(({ messageId }) => messageId));
-    return worthShowing;
   } catch (e) {
     console.warn('Could not get the corrections', e);
     return 'failed';
@@ -39,6 +37,9 @@ export default function CorrectionsScreen() {
   const [items, setItems] = useState<Item[] | 'loading' | 'failed'>('loading');
 
   useEffect(() => { getItems(chat).then(setItems); }, [chat]);
+  useEffect(() => {
+    if (Array.isArray(items)) markSeen(items.map(({ messageId }) => messageId));
+  }, [items]);
   const tryAgain = () => {
     setItems('loading');
     getItems(chat).then(setItems);
