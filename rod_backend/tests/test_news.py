@@ -3,13 +3,17 @@ import asyncio
 import feedparser
 import pytest
 
+import src.services.db_service as db
 import src.services.media_service as media_service
 from conftest import FakeAI
 
-FEED = """<rss version="2.0"><channel>
-<item><title>Ny bro i Hamar</title><link>https://nrk.no/bro</link><description>Broen åpner i mai.</description></item>
-<item><title>Mye snø i Tromsø</title><link>https://nrk.no/snø</link><description>Det snør mye.</description></item>
-</channel></rss>"""
+def article(title, link, summary, published=None, media=""):
+    date = f"<pubDate>{published}</pubDate>" if published else ""
+    return f"<item><title>{title}</title><link>https://nrk.no/{link}</link><description>{summary}</description>{date}{media}</item>"
+
+
+BRIDGE = article("Ny bro i Hamar", "bro", "Broen åpner i mai.", "Thu, 31 Dec 2026 08:14:00 GMT")
+SNOW = article("Mye snø i Tromsø", "snø", "Det snør mye.", "Thu, 31 Dec 2026 10:30:00 +0100")
 
 
 class FakeNRK:
@@ -17,11 +21,12 @@ class FakeNRK:
 
     def __init__(self):
         self.is_down = False
+        self.articles = [BRIDGE, SNOW]
 
     def read(self):
         if self.is_down:
             raise ConnectionError("The fake NRK is down")
-        return feedparser.parse(FEED).entries
+        return feedparser.parse(f'<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>{"".join(self.articles)}</channel></rss>').entries
 
 
 @pytest.fixture(autouse=True)
@@ -130,3 +135,70 @@ def test_two_screens_at_once_pay_once(app, rater, monkeypatch):
     asyncio.run(open_two_screens())
 
     assert len(rater.requests) == 2
+
+
+# Given articles that NRK published at different times
+# When someone opens the news
+# Then the newest one comes first, with the time from NRK and not when RoD found it. One without a date comes last
+def test_the_newest_article_comes_first(app, nrk):
+    nrk.articles = [article("Uten dato", "uten", "Hei."), BRIDGE, SNOW]
+
+    assert [(news["title"], news["published_at"]) for news in open_news(app)] == [
+        ("Mye snø i Tromsø", "2026-12-31T09:30:00Z"),
+        ("Ny bro i Hamar", "2026-12-31T08:14:00Z"),
+        ("Uten dato", None),
+    ]
+
+
+# Given a database made before RoD saved the date
+# When the backend starts again and finds the same article at NRK
+# Then the article gets its date, and keeps the level that is already paid for
+def test_an_older_database_gets_the_new_columns(app, rater):
+    conn = db.get_connection()
+    conn.execute("ALTER TABLE media_cache DROP COLUMN published_at")
+    conn.execute("ALTER TABLE media_cache DROP COLUMN small_image_url")
+    conn.execute("INSERT INTO media_cache (link, title, level) VALUES ('https://nrk.no/bro', 'Ny bro i Hamar', 'B2')")
+    conn.commit()
+    conn.close()
+    db.init_db()
+    open_news(app)
+
+    bridge = next(news for news in open_news(app) if news["title"] == "Ny bro i Hamar")
+    assert (bridge["published_at"], bridge["level"]) == ("2026-12-31T08:14:00Z", "B2")
+    assert "Ny bro" not in str(rater.requests)
+
+
+# Given an article without a picture
+# When someone opens the news
+# Then the app is told that there is none, instead of getting a logo
+def test_an_article_can_be_without_a_picture(app):
+    assert [news["image_url"] for news in open_news(app)] == [None, None]
+
+
+def picture(name, width=None):
+    size = f' width="{width}"' if width else ""
+    return f'<media:content medium="image" url="https://gfx.nrk.no/{name}.jpg"{size} />'
+
+
+VIDEO = '<media:content medium="video"><media:player url="https://nrk.no/video" /></media:content>'
+ALL_SIZES = picture("1200", 1200) + picture("320", 320) + picture("640", 640) + picture("1600", 1600)
+
+
+# Given an article with NRK's own picture in some sizes, and maybe a video
+# When someone opens the news
+# Then the app gets the biggest one, and a small one for the list that is still sharp on a phone. A video is not a picture
+@pytest.mark.parametrize("media, big, small", [
+    (ALL_SIZES, "1600", "640"),
+    (picture("only"), "only", "only"),
+    (picture("320", 320), "320", "320"),
+    (VIDEO + picture("only"), "only", "only"),
+    (VIDEO, None, None),
+])
+def test_the_right_size_of_picture(app, nrk, media, big, small):
+    nrk.articles = [article("Snø", "snø", "Det snør.", media=media)]
+
+    news = open_news(app)[0]
+
+    assert (news["image_url"], news["small_image_url"]) == tuple(
+        name and f"https://gfx.nrk.no/{name}.jpg" for name in (big, small)
+    )

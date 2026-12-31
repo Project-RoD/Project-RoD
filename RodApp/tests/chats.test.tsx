@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, TestInstance } from 'test-renderer';
 import ChatsScreen from '../app/chats';
 import { useTexts } from '../constants/texts';
-import { groupOf, whenText } from '../utils/chat_dates';
+import { groupOf, whenText } from '../utils/dates';
 import type { SavedChat } from '../utils/talk_api';
 
 const mockRouter = { back: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), canGoBack: () => true };

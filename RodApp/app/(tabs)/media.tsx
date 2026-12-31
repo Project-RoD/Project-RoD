@@ -1,171 +1,165 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { 
-  View, Text, StyleSheet, FlatList, Image, TouchableOpacity, 
-  ActivityIndicator, Linking, Alert 
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { ENDPOINTS } from '../../constants/config';
+import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { Image } from 'expo-image';
+import { useReducedMotion } from 'react-native-reanimated';
+import { Button } from '../../components/Button';
+import { CalmMessage } from '../../components/CalmMessage';
+import { Loading } from '../../components/Loading';
+import { Sky } from '../../components/Sky';
+import { TabTitle, useExtraTop } from '../../components/TabTitle';
+import { Texts, useTexts } from '../../constants/texts';
+import { colors, type } from '../../constants/theme';
 import { startNewChat } from '../../utils/current_chat';
+import { publishedText } from '../../utils/dates';
+import type { Article } from '../../utils/talk_api';
+import { useNews } from '../../utils/use_news';
 
-interface Article {
-  title: string;
-  summary: string;
-  image_url: string;
-  link: string;
-  level: string | null; // null until it has been rated
-}
+// Only for the news: NRK writes nothing at A1. Songs, videos and books can be easier
+const NEWS_LEVELS = ['A2', 'B1', 'B2', 'C1'];
 
-// How long to wait before asking for news again. Every time can start paid ratings of new articles
-const PAUSE = 60 * 1000;
-
+/** Medier. Only the news for now. */
 export default function MediaScreen() {
-  const router = useRouter();
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [loading, setLoading] = useState(true);
-  
-  // FILTER STATE
-  const [filterLevel, setFilterLevel] = useState<string | null>(null);
+  const { news: texts, talk } = useTexts();
+  const { articles, refresh, tryAgain } = useNews();
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
-  // This screen stays in the background, so it asks for news each time it is opened. The backend sends
-  // what it has saved and then looks for more, so new articles and levels come the next time.
-  // The old list stays on the screen until the new one is here.
-  const dontAskBefore = useRef(0);
-  const fetchNews = async () => {
-    if (Date.now() < dontAskBefore.current) return;
-    dontAskBefore.current = Date.now() + PAUSE;
-    try {
-      const res = await fetch(ENDPOINTS.MEDIA_NEWS);
-      if (!res.ok) throw new Error('Backend Error');
-      const news: Article[] = (await res.json()).articles || [];
-      setArticles(news);
-      if (news.length === 0 || news.some((article) => !article.level)) dontAskBefore.current = 0;
-    } catch (e) {
-      dontAskBefore.current = 0;
-      console.error("Failed to load media", e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useFocusEffect(useCallback(() => { fetchNews(); }, []));
-
-  const handleOpenLink = (url: string) => {
-    Linking.openURL(url).catch(() => Alert.alert("Error", "Could not open link"));
-  };
-
-  const handleDiscuss = async (item: Article) => {
-    await startNewChat({ title: item.title, summary: item.summary });
-    router.navigate('/chat');
-  };
-
-  // FILTER LOGIC
-  const filteredArticles = articles.filter(article => {
-     if (!filterLevel) return true; 
-     return article.level === filterLevel;
-  });
-
-  const renderItem = ({ item }: { item: Article }) => (
-    <View style={styles.card}>
-      <Image source={{ uri: item.image_url }} style={styles.cardImage} />
-      
-      <View style={styles.cardContent}>
-        <View style={styles.metaRow}>
-            {item.level && (
-                <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{item.level}</Text>
-                </View>
-            )}
-            <Text style={styles.source}>NRK.no</Text>
-        </View>
-
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.summary} numberOfLines={3}>{item.summary}</Text>
-
-        <View style={styles.actionRow}>
-            <TouchableOpacity 
-                style={[styles.btn, styles.readBtn]} 
-                onPress={() => handleOpenLink(item.link)}
-            >
-                <Text style={styles.readText}>Les Saken</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-                style={[styles.btn, styles.discussBtn]} 
-                onPress={() => handleDiscuss(item)}
-            >
-                <Image source={require('../../assets/icons/chat_icon.png')} style={styles.btnIcon} />
-                <Text style={styles.discussText}>Diskuter</Text>
-            </TouchableOpacity>
-        </View>
-      </View>
+  const isReady = Array.isArray(articles);
+  return (
+    <View style={styles.screen}>
+      <Sky brightness={isReady ? 0.3 : 0.6} />
+      {isReady ? <News articles={articles} /> : (
+        <>
+          <TabTitle title={texts.title} />
+          {articles === 'loading' ? <Loading label={texts.loading} /> : (
+            <CalmMessage aboveMenu {...texts.failed}><Button text={talk.tryAgain} onPress={tryAgain} /></CalmMessage>
+          )}
+        </>
+      )}
     </View>
   );
+}
+
+function News({ articles }: { articles: Article[] }) {
+  const { news: texts, dates } = useTexts();
+  const { chosen, choose, level, setLevel } = useNews();
+  const extraTop = useExtraTop();
+  const calm = useReducedMotion();
+
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => { page.current?.scrollTo({ y: 0, animated: !calm }); }, [chosen, calm]);
+
+  const matching = articles.filter((article) => !level || article.level === level);
+  const big = matching.find(({ link }) => link === chosen?.link) ?? matching[0] ?? articles[0];
+  const others = matching.filter((article) => article !== big);
+  const picture = usePicture(big, big.picture);
+
+  const discuss = async () => {
+    await startNewChat({ title: big.title, summary: big.summary });
+    router.navigate('/chat');
+  };
+  const read = () => Linking.openURL(big.link).catch((e) => console.warn('Could not open the article', e));
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Media Hub</Text>
+    <ScrollView ref={page} showsVerticalScrollIndicator={false} contentContainerStyle={styles.page}>
+      <View aria-hidden style={[styles.picture, { height: PICTURE + extraTop }]}>
+        {picture && (
+          <>
+            <Image {...picture} contentFit="cover" transition={600} style={[StyleSheet.absoluteFill, styles.toned]} />
+            <View style={[StyleSheet.absoluteFill, styles.shade]} />
+          </>
+        )}
       </View>
+      <TabTitle title={texts.title} />
 
-      {loading ? (
-          <ActivityIndicator size="large" color="#007AFF" style={{marginTop: 50}} />
-      ) : (
-          <FlatList
-            data={filteredArticles}
-            renderItem={renderItem}
-            keyExtractor={(item) => item.link}
-            contentContainerStyle={{ padding: 15, paddingBottom: 40 }}
-            ListHeaderComponent={
-                <View style={styles.filterRow}>
-                    <TouchableOpacity 
-                        style={[styles.filterBtn, !filterLevel && styles.filterActive]} 
-                        onPress={() => setFilterLevel(null)}
-                    >
-                        <Text style={!filterLevel ? styles.textActive : styles.textInactive}>Alle</Text>
-                    </TouchableOpacity>
-                    
-                    {['A2', 'B1', 'B2', 'C1'].map(level => (
-                        <TouchableOpacity 
-                            key={level}
-                            style={[styles.filterBtn, filterLevel === level && styles.filterActive]} 
-                            onPress={() => setFilterLevel(level)}
-                        >
-                            <Text style={filterLevel === level ? styles.textActive : styles.textInactive}>{level}</Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            }
-          />
-      )}
-    </SafeAreaView>
+      <View style={styles.content}>
+        <View style={styles.headline}>
+          <Text accessibilityRole="header" style={[type.newsHeadline, styles.text]}>{big.title}</Text>
+        </View>
+        <Text style={[type.published, styles.about]}>{levelAndDate(big, dates)}</Text>
+        <View style={styles.buttons}>
+          <Button text={texts.discuss} onPress={discuss} style={[styles.button, styles.discuss]} />
+          <Button second text={texts.read} onPress={read} style={styles.button} />
+        </View>
+
+        <View accessibilityRole="radiogroup" accessibilityLabel={texts.level} style={styles.levels}>
+          {[null, ...NEWS_LEVELS].map((choice) => (
+            <Pressable
+              key={choice}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: choice === level }}
+              hitSlop={{ left: 12, right: 12 }}
+              onPress={() => setLevel(choice)}
+              style={styles.level}
+            >
+              <Text style={[type.textButton, choice === level ? styles.text : styles.quiet]}>{choice ?? texts.all}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={styles.list}>
+          {others.map((article) => (
+            <ArticleRow key={article.link} article={article} onPress={() => choose(article.link)} />
+          ))}
+        </View>
+        {others.length === 0 && level && (
+          <Text style={[type.description, styles.nothing]}>{matching.length ? texts.noMore(level) : texts.none(level)}</Text>
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
+function ArticleRow({ article, onPress }: { article: Article; onPress: () => void }) {
+  const { dates } = useTexts();
+  const picture = usePicture(article, article.smallPicture);
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <View style={styles.words}>
+        <Text textBreakStrategy="balanced" style={[type.row, styles.text]}>{article.title}</Text>
+        <Text style={[type.label, styles.quiet]}>{levelAndDate(article, dates)}</Text>
+      </View>
+      {picture && <Image {...picture} contentFit="cover" transition={600} style={[styles.smallPicture, styles.toned]} />}
+    </Pressable>
+  );
+}
+
+/** Nothing if the article has no picture, or it can't be loaded. Then it's tried again the next time the news is fetched. */
+function usePicture(article: Article, source: string | null) {
+  const [failed, setFailed] = useState<Article | null>(null);
+  return source && article !== failed ? { source, onError: () => setFailed(article) } : null;
+}
+
+/** Such as "A2 · i dag 07.40", or only the part we know. */
+function levelAndDate({ level, published }: Article, dates: Texts['dates']) {
+  return [level, published && publishedText(published, dates)].filter(Boolean).join(' · ');
+}
+
+const PICTURE = 250;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F2F2F7' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, backgroundColor: 'white' },
-  headerTitle: { fontSize: 24, fontWeight: 'bold' },
-  card: { backgroundColor: 'white', borderRadius: 16, marginBottom: 20, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 },
-  cardImage: { width: '100%', height: 180 },
-  cardContent: { padding: 15 },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  badge: { backgroundColor: '#E1F5FE', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
-  badgeText: { color: '#0288D1', fontWeight: 'bold', fontSize: 12 },
-  source: { color: '#888', fontSize: 12 },
-  title: { fontSize: 18, fontWeight: 'bold', marginBottom: 8 },
-  summary: { fontSize: 14, color: '#555', lineHeight: 20, marginBottom: 15 },
-  actionRow: { flexDirection: 'row', gap: 10 },
-  btn: { flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
-  readBtn: { backgroundColor: '#F2F2F7' },
-  readText: { color: '#007AFF', fontWeight: '600' },
-  discussBtn: { backgroundColor: '#007AFF' },
-  discussText: { color: 'white', fontWeight: 'bold', marginLeft: 5 },
-  btnIcon: { width: 16, height: 16, tintColor: 'white' },
-  // Filter Styles
-  filterRow: { flexDirection: 'row', marginBottom: 15, gap: 10 },
-  filterBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 15, backgroundColor: 'white', borderWidth: 1, borderColor: '#DDD' },
-  filterActive: { backgroundColor: '#007AFF', borderColor: '#007AFF' },
-  textActive: { color: 'white', fontWeight: 'bold', fontSize: 12 },
-  textInactive: { color: '#666', fontSize: 12 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  page: { paddingBottom: 38 },
+  picture: { position: 'absolute', top: 0, left: 0, right: 0 },
+  shade: {
+    backgroundImage: `linear-gradient(180deg, rgba(${colors.picture}, 0.72), rgba(${colors.picture}, 0) 52%, `
+      + `rgb(${colors.picture}) 100%)`,
+  },
+  // So a white photo doesn't light up the dark screen
+  toned: { filter: 'saturate(0.85) brightness(0.88)' },
+  content: { marginHorizontal: 24, marginTop: 148 },
+  headline: { minHeight: 70, justifyContent: 'flex-end' },
+  text: { color: colors.text },
+  quiet: { color: colors.textQuiet },
+  about: { color: colors.textSoft, marginTop: 6, marginBottom: 16 },
+  buttons: { flexDirection: 'row', gap: 10 },
+  button: { flex: 1, minHeight: 50, paddingHorizontal: 0 },
+  discuss: { flex: 1.5 },
+  levels: { flexDirection: 'row', gap: 26, marginTop: 18, marginBottom: 4 },
+  level: { minWidth: 28, minHeight: 44, justifyContent: 'center' },
+  list: { marginTop: 6, gap: 18 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  pressed: { opacity: 0.7 },
+  words: { flex: 1, gap: 5 },
+  smallPicture: { width: 132, height: 96, borderRadius: 14 },
+  nothing: { color: colors.textQuiet, paddingVertical: 18, borderTopWidth: 1, borderColor: colors.line },
 });

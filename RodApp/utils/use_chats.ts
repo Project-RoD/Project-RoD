@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { groupOf, Group } from './chat_dates';
+import { groupOf, Group } from './dates';
 import { getChats, renameChat } from './talk_api';
 
 export type Chat = {
