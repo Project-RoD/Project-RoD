@@ -100,10 +100,10 @@ const word = (width: number) => ({ width, height: 25, space: 5 });
 // Then they go on to the next line, and the message is as wide as it can be
 test('words wrap like ordinary text', () => {
   expect(placeWords([word(40), word(40)], 100)).toEqual({
-    width: 85, height: 25, places: [{ left: 0, top: 0 }, { left: 45, top: 0 }],
+    width: 85, right: 85, height: 25, places: [{ left: 0, top: 0 }, { left: 45, top: 0 }],
   });
   expect(placeWords([word(40), word(40), word(20)], 100)).toEqual({
-    width: 100, height: 50, places: [{ left: 0, top: 0 }, { left: 45, top: 0 }, { left: 0, top: 25 }],
+    width: 100, right: 85, height: 50, places: [{ left: 0, top: 0 }, { left: 45, top: 0 }, { left: 0, top: 25 }],
   });
 });
 
@@ -114,6 +114,6 @@ test('a star is never alone on a line', () => {
   const star = { width: 14, height: 25, space: 6, hangs: true };
 
   expect(placeWords([word(98), star], 100)).toEqual({
-    width: 118, height: 25, places: [{ left: 0, top: 0 }, { left: 104, top: 0 }],
+    width: 118, right: 118, height: 25, places: [{ left: 0, top: 0 }, { left: 104, top: 0 }],
   });
 });

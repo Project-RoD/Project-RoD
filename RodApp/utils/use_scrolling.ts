@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
-import { PanGestureConfig, usePanGesture } from 'react-native-gesture-handler';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PanGestureConfig, TapGestureConfig, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import {
   cancelAnimation, Easing, useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import {
-  Block, follow, fromLine, GLIDE, glideFrom, NEWEST, Place, placeMessages, Scroll, settle, Space, toLine,
+  Block, follow, fromLine, GLIDE, glideFrom, messageAt, NEWEST, Place, placeMessages, Scroll, settle, Space, toLine,
 } from './floating_words';
 
 type Layout = { blocks: Block[]; space: Space };
@@ -32,17 +32,23 @@ function placesNow({ blocks, space }: Layout, scroll: Scroll, late: Places, part
   return places;
 }
 
+const OPENS_AFTER = 550; // First a message becomes the big one, and then its words move
+
 /** Moves the words in Snakk: with your finger, and by themselves when somebody says something. */
-export function useScrolling(canScroll: boolean) {
+export function useScrolling(canScroll: boolean, hasCorrection: (key: string) => boolean) {
   const calm = useReducedMotion();
   const layout = useSharedValue<Layout | null>(null);
   const line = useSharedValue(0); // How far you have scrolled
   const late = useSharedValue<Places>({});
   const part = useSharedValue(0);
+  const latestTap = useRef<(key: string, age: number) => void>(() => {});
   const finger = useSharedValue<{ y: number; moved: number; speed: number } | null>(null);
 
-  const [view, setView] = useState({ big: 0, moved: false });
+  const [view, setView] = useState({ big: 0, moved: false, isStill: true });
   const [cameFrom, setCameFrom] = useState(0);
+  const [opened, setOpened] = useState<string[]>([]);
+  const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(opening.current), []);
 
   const scroll = useDerivedValue(() => {
     const now = layout.get();
@@ -54,7 +60,7 @@ export function useScrolling(canScroll: boolean) {
   });
 
   // Everything moves from where it is to its new place. A new message starts in its own place, so it never slides over the others
-  const moveTo = useCallback((next: Layout, toNewest: boolean) => {
+  const moveTo = useCallback((next: Layout, goTo: number | null) => {
     'worklet';
     const before = layout.get();
     const was = before ? fromLine(line.get(), before.blocks, before.space) : NEWEST;
@@ -62,7 +68,7 @@ export function useScrolling(canScroll: boolean) {
 
     // Stay at the same message. If its place on the line has changed, a glide has to stop there
     const same = toLine(was, next.blocks, next.space);
-    if (toNewest) line.set(0);
+    if (goTo !== null) line.set(toLine({ age: goTo, inside: 0 }, next.blocks, next.space));
     else if (Math.abs(same - line.get()) > 0.5) {
       line.set(finger.get() ? same : toLine(settle(was, 0, next.blocks, next.space), next.blocks, next.space));
     }
@@ -122,16 +128,28 @@ export function useScrolling(canScroll: boolean) {
       if (target !== line.get()) line.set(withSpring(target, { ...GLIDE, velocity: speed }));
     },
   }), [canScroll, calm, layout, line, finger]);
-  const gesture = usePanGesture(pull);
+  const tap = useCallback((key: string, age: number) => latestTap.current(key, age), []);
+  const press = useMemo((): TapGestureConfig => ({
+    enabled: canScroll,
+    maxDistance: START_AFTER,
+    onActivate: (e) => {
+      'worklet';
+      const now = layout.get();
+      const age = now ? messageAt(e.x, e.y, now.blocks, places.get()) : -1;
+      if (now && age >= 0) scheduleOnRN(tap, now.blocks[age].key, age);
+    },
+  }), [canScroll, layout, places, tap]);
+  const gesture = useSimultaneousGestures(usePanGesture(pull), useTapGesture(press));
 
   // The colours and the buttons only need to know when you pass a message
   useAnimatedReaction(
     () => {
       const { age, inside } = scroll.get();
-      return { big: Math.max(0, Math.round(age)), moved: age > 0.02 || inside > 2 };
+      return { big: Math.max(0, Math.round(age)), moved: age > 0.02 || inside > 2, isStill: Math.abs(age - Math.round(age)) < 0.02 && inside <= 2 };
     },
     (now, before) => {
-      if (before && (now.big !== before.big || now.moved !== before.moved)) scheduleOnRN(setView, now);
+      const isSame = before && now.big === before.big && now.moved === before.moved && now.isStill === before.isStill;
+      if (before && !isSame) scheduleOnRN(setView, now);
     },
   );
 
@@ -139,26 +157,44 @@ export function useScrolling(canScroll: boolean) {
   const show = (next: Layout) => {
     scheduleOnUI(() => {
       'worklet';
-      moveTo(next, next.space.waiting);
+      moveTo(next, next.space.waiting ? 0 : null);
     });
   };
 
-  const toNewest = () => {
+  const toMessage = (age: number) => {
     setCameFrom(view.big);
     scheduleOnUI(() => {
       'worklet';
       const now = layout.get();
-      if (now) moveTo(now, true);
+      if (now) moveTo(now, age);
     });
   };
 
+  const onTap = (key: string, age: number) => {
+    if (!canScroll || !hasCorrection(key)) return;
+    clearTimeout(opening.current);
+    const isOpen = opened.includes(key);
+    if (age === view.big) setOpened(isOpen ? opened.filter((other) => other !== key) : [...opened, key]);
+    else {
+      toMessage(age);
+      if (!isOpen) opening.current = setTimeout(() => setOpened((before) => [...before, key]), OPENS_AFTER);
+    }
+  };
+  useEffect(() => { latestTap.current = onTap; });
+
   return {
-    gesture, places, show, toNewest,
+    gesture, places, show, toMessage,
+    /** The keys of the messages that show the right version */
+    opened,
+    /** Tap a message with a correction to open or close it */
+    tap,
     /** The age of the big message */
     big: view.big,
     /** Not at the end of the newest message */
     moved: view.moved,
-    /** The age of the message you just left with toNewest */
+    /** Exactly at a message, not between two */
+    isStill: view.isStill,
+    /** The age of the message you just left with toMessage */
     cameFrom,
   };
 }

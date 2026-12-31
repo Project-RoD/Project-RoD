@@ -1,12 +1,12 @@
 import { expect, test } from '@jest/globals';
 import { colors, talkingStyle } from '../constants/theme';
 import {
-  Block, follow, fromLine, GLIDE, glideFrom, NEWEST, placeMessages, Scroll, Space, toLine,
+  Block, follow, fromLine, GLIDE, glideFrom, messageAt, NEWEST, placeMessages, Scroll, Space, toLine,
 } from '../utils/floating_words';
 
 // Lists of messages start with the newest
 const message = (you: boolean, height = 94, right = 200, fontSize = 41): Block => ({ key: '', you, height, right, fontSize });
-const phone: Space = { screenWidth: 390, top: 104, bottom: 566, lift: 0, waiting: false };
+const phone: Space = { screenWidth: 390, top: 104, bottom: 566, lift: 0, raise: 0, waiting: false };
 const chat = [message(false, 60), message(true, 141), message(false, 280, 320, 29), message(true, 47), message(false)];
 
 const ends = (blocks: Block[], scroll: Scroll, space = phone) => (
@@ -234,4 +234,26 @@ test('speaking takes you back to the newest message', () => {
 // Then the longer ones have smaller text
 test.each([[70, 41], [71, 34], [140, 34], [141, 29], [260, 29], [261, 24]])('%s letters are shown in size %s', (letters, size) => {
   expect(talkingStyle('a'.repeat(letters)).fontSize).toBe(size);
+});
+
+// Given a message with a long reason under it
+// When it makes room for the reason
+// Then it stands higher, also when it isn't the newest
+test('a message moves up to make room for a long reason', () => {
+  expect(ends(chat, { age: 1, inside: 0 }, { ...phone, raise: 40 })[1]).toBeCloseTo(526);
+});
+
+// Given a conversation on the screen
+// When you tap a message, or just beside it
+// Then it is that one. Tapping the empty sky is no message
+test('a tap finds the message under your finger', () => {
+  const said = chat.map((one, age) => ({ ...one, key: `message-${age}` }));
+  const placed = placeMessages(said, phone, NEWEST);
+  const places = Object.fromEntries(said.map(({ key }, age) => [key, placed[age]]));
+  const { left, top, scale } = placed[1];
+
+  expect(messageAt(left + 5, top + 5, said, places)).toBe(1);
+  expect(messageAt(left - 6, top + 5, said, places)).toBe(1);
+  expect(messageAt(left + said[1].right * scale + 20, top + 5, said, places)).toBe(-1);
+  expect(messageAt(195, 700, said, places)).toBe(-1);
 });

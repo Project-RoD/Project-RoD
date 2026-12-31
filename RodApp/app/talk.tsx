@@ -14,6 +14,7 @@ import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
 import { leaveConversation, switchToWriting } from '../utils/conversation_routes';
+import { useCorrections } from '../utils/use_corrections';
 import { useScreenOn } from '../utils/use_screen_on';
 import { useScrolling } from '../utils/use_scrolling';
 import { useTalking } from '../utils/use_talking';
@@ -68,6 +69,9 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
   const [translationHeight, setTranslationHeight] = useState(0);
   const { phase, messages, problem, quiet } = talk;
 
+  const newest = messages.findLast(({ you, id }) => you && id !== undefined)?.id;
+  const corrections = useCorrections(talk.conversationId, newest);
+
   const ready = phase === 'ready';
   const listening = phase === 'listening';
   const thinking = phase === 'thinking';
@@ -83,12 +87,21 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
 
   // Not while you speak, because then a tap means that you're done
   const canScroll = ready || phase === 'rodSpeaks';
-  const scrolling = useScrolling(canScroll);
+  const scrolling = useScrolling(canScroll, (key) => {
+    const id = messages.find((message) => message.key === key)?.id;
+    return id !== undefined && !!corrections[id];
+  });
   const isBack = canScroll && scrolling.big > 0;
   const speak = () => {
-    if (isBack) scrolling.toNewest();
+    if (isBack) scrolling.toMessage(0);
     talk.press();
   };
+
+  const atMessage = messages.at(-1 - scrolling.big);
+  const reason = canScroll && scrolling.isStill && atMessage?.id !== undefined && scrolling.opened.includes(atMessage.key)
+    ? corrections[atMessage.id]?.reason ?? null : null;
+  const [reasonHeight, setReasonHeight] = useState(0);
+  const raise = reason ? Math.max(0, reasonHeight - ROOM_FOR_REASON) : 0;
 
   const hint = listening ? (quiet ? texts.stillThere : texts.listening)
     : problem === 'notHeard' ? texts.notHeard : texts.ready;
@@ -107,8 +120,10 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
           <FloatingWords
             messages={messages}
             wordsShown={phase === 'yourWords' || phase === 'rodSpeaks' ? talk.wordsShown : null}
-            space={{ screenWidth: size.width, top: titleTop + 64, bottom: newestEnds, lift, waiting }}
+            space={{ screenWidth: size.width, top: titleTop + 64, bottom: newestEnds, lift, raise, waiting }}
             scrolling={scrolling}
+            corrections={corrections}
+            hidesNewer={reason !== null}
           />
         )}
         {size && <SkyFade from={bottom - 198} to={bottom - 252} />}
@@ -143,6 +158,8 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
         </Animated.Text>
       )}
 
+      {size && <TalkReason text={reason} top={newestEnds - raise + 18} onHeight={setReasonHeight} />}
+
       <View style={[styles.stars, thinking ? styles.rodSide : styles.yourSide, { bottom: 293 + systemBar }]}>
         <Fading opacity={waiting ? 1 : 0} duration={0.5}>
           <TwinklingStars label={thinking ? texts.rodThinks : texts.rodListens} />
@@ -168,7 +185,7 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
         </View>
         <View style={styles.toNewest} pointerEvents="box-none">
           <Fading opacity={isBack ? 1 : 0} duration={0.3}>
-            <ToNewest onPress={scrolling.toNewest} />
+            <ToNewest onPress={() => scrolling.toMessage(0)} />
           </Fading>
         </View>
         <TalkButtons
@@ -182,6 +199,31 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
         />
       </View>
     </View>
+  );
+}
+
+type TalkReasonProps = { text: string | null; top: number; onHeight: (height: number) => void };
+
+/** Why it's better that way, under the big message. */
+function TalkReason({ text, top, onHeight }: TalkReasonProps) {
+  const [last, setLast] = useState(text); // Still there while it fades out
+  if (text !== null && text !== last) setLast(text);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants" // Screen readers get it together with the message
+      onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
+      style={[styles.reason, {
+        top,
+        opacity: text === null ? 0 : 1,
+        transitionProperty: 'opacity',
+        transitionDuration: text === null ? '0.3s' : '0.5s',
+        transitionDelay: text === null ? '0s' : '0.35s', // First the newer messages go away
+      }]}
+    >
+      <Text style={[type.body, styles.reasonText]}>{text ?? last}</Text>
+    </Animated.View>
   );
 }
 
@@ -223,12 +265,15 @@ function FinishAnywhere({ label, onPress }: { label: string; onPress: () => void
   );
 }
 
+const ROOM_FOR_REASON = 75; // Three lines, above "Til siste melding"
 const ROOM_FOR_TRANSLATION = 75; // Three lines, above the hint
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   title: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   titleText: { color: colors.textSoft },
   translation: { position: 'absolute', left: 30, right: 40, color: colors.textSoft },
+  reason: { position: 'absolute', left: 0, right: 28, alignItems: 'flex-end' },
+  reasonText: { maxWidth: 290, textAlign: 'right', color: colors.correction },
   stars: { position: 'absolute' },
   rodSide: { left: 32 },
   yourSide: { right: 20 },

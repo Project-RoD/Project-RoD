@@ -400,3 +400,19 @@ test('leaving stops the voice', async () => {
 
   expect(mockApi.getVoice).not.toHaveBeenCalled();
 });
+
+// Given an old chat, and a new message in it
+// When RoD has answered
+// Then your message has the number it's saved with, so a correction ends up in the right one
+test('what you said knows the number it is saved with', async () => {
+  mockChat.conversationId = 7;
+  mockApi.getMessages.mockResolvedValue([{ id: 40, role: 'user', content: 'Hei' }]);
+  mockApi.getAnswer.mockResolvedValue({ text: 'Så fint!', translation: null, conversationId: 7, messageId: 41 });
+  await open();
+  await tap();
+  await tap();
+  await wait(10_000);
+
+  expect(talk.conversationId).toBe(7);
+  expect(talk.messages.map((message) => message.id)).toEqual([40, 41, undefined]);
+});
