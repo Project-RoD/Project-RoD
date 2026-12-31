@@ -25,10 +25,6 @@ export function TalkButtons({ state, quiet, level, onMic, onWrite, onLeave, onCa
   const listening = state === 'listening';
   return (
     <View style={styles.row} pointerEvents="box-none">
-      <Fading opacity={ready ? 1 : 0}>
-        <IconButton icon="keyboard" label={texts.write} look="dark" onPress={onWrite} />
-      </Fading>
-      <Mic state={state} quiet={quiet} level={level} onPress={onMic} />
       <Fading opacity={ready ? 1 : listening ? 0.45 : 0}>
         <IconButton
           icon="close"
@@ -37,6 +33,11 @@ export function TalkButtons({ state, quiet, level, onMic, onWrite, onLeave, onCa
           iconSize={22}
           onPress={listening ? onCancel : onLeave}
         />
+      </Fading>
+      <Mic state={state} quiet={quiet} level={level} onPress={onMic} />
+      {/* On the right, where your finger already is if you came from the round button in Skriv */}
+      <Fading opacity={ready ? 1 : 0}>
+        <IconButton icon="keyboard" label={texts.write} look="dark" onPress={onWrite} />
       </Fading>
     </View>
   );

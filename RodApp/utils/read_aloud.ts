@@ -21,6 +21,7 @@ export function readAloud({ text, voice, onWord }: ReadAloud): { done: Promise<v
   const times = voice?.words.length === total ? voice.words : null;
   const player = voice ? createAudioPlayer({ uri: voice.url }) : null;
   let stopped = false;
+  let finished = false;
 
   const run = async () => {
     let shown = 0;
@@ -54,8 +55,15 @@ export function readAloud({ text, voice, onWord }: ReadAloud): { done: Promise<v
       console.warn('Could not play the voice', e);
       if (!stopped) onWord(total);
     })
-    .finally(() => player?.remove());
-  return { done, stop: () => { stopped = true; } };
+    .finally(() => {
+      finished = true;
+      player?.remove();
+    });
+  const stop = () => {
+    stopped = true;
+    if (!finished) player?.pause(); // On phones, the sound goes on after remove()
+  };
+  return { done, stop };
 }
 
 function wordsAt(seconds: number, times: SpokenWord[] | null, total: number) {

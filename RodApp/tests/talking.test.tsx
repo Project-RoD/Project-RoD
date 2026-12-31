@@ -8,7 +8,7 @@ import type { Answer, SavedMessage, Voice } from '../utils/talk_api';
 const mockPhone = { mic: 'granted' as 'granted' | 'denied' | 'undetermined', answer: 'granted', loudness: -20, recording: false };
 // stop: the sound stops to load more, at this second and for this many seconds
 const mockSound = {
-  startedAt: null as number | null, seconds: 2, hangs: false, stop: { at: 0, seconds: 0 }, played: [] as string[],
+  startedAt: null as number | null, seconds: 2, hangs: false, stop: { at: 0, seconds: 0 }, played: [] as string[], isHeard: false,
   get stopsNow() {
     const passed = (Date.now() - this.startedAt!) / 1000;
     return passed >= this.stop.at && passed < this.stop.at + this.stop.seconds;
@@ -38,6 +38,7 @@ jest.mock('expo-audio', () => ({
     play: () => {
       mockSound.played.push(uri);
       mockSound.startedAt = Date.now();
+      mockSound.isHeard = true;
     },
     // Tells when the sound is finished, as the real one does
     addListener: (_event: string, tell: (status: { didJustFinish: boolean }) => void) => {
@@ -49,7 +50,8 @@ jest.mock('expo-audio', () => ({
     },
     get currentTime() { return mockSound.currentTime; },
     get playing() { return !mockSound.hangs && !mockSound.stopsNow && this.currentTime < mockSound.seconds; },
-    remove: () => {},
+    pause: () => { mockSound.isHeard = false; },
+    remove: () => {}, // On phones, the sound goes on after this
   }),
 }));
 
@@ -190,6 +192,21 @@ test('RoD is not cut off when the sound stops to load', async () => {
   expect(talk.phase).toBe('rodSpeaks');
   await wait(1200);
   expect(talk.phase).toBe('ready');
+});
+
+// Given RoD is speaking
+// When the user leaves with the phone's own back button
+// Then RoD is quiet at once
+test('RoD stops when you leave while he speaks', async () => {
+  await open();
+  await tap();
+  await act(async () => { talk.finish(); });
+  while (talk.phase !== 'rodSpeaks') await wait(10);
+  await wait(300);
+  expect(mockSound.isHeard).toBe(true);
+
+  await act(async () => { root.unmount(); });
+  expect(mockSound.isHeard).toBe(false);
 });
 
 // Given the voice fails, or the sound never starts
