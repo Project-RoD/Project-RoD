@@ -159,13 +159,9 @@ export function Reason({ text, isOpen }: ReasonProps) {
         transitionTimingFunction: [SOFT_STOP, 'ease'],
       }]}
     >
-      <Text
-        textBreakStrategy="balanced"
-        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-        style={[type.reason, styles.reason]}
-      >
-        {text}
-      </Text>
+      <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={styles.reasonPlace}>
+        <Text textBreakStrategy="balanced" style={[type.reason, styles.reason]}>{text}</Text>
+      </View>
     </Animated.View>
   );
 }
@@ -177,7 +173,7 @@ const styles = StyleSheet.create({
   word: { position: 'absolute', left: 0, top: 0 },
   star: { alignItems: 'center', justifyContent: 'center' },
   reasonRoom: { alignSelf: 'stretch', overflow: 'hidden' },
-  reason: {
-    position: 'absolute', right: 0, top: ABOVE_REASON, maxWidth: 300, textAlign: 'right', color: colors.correction,
-  },
+  // Not maxWidth here: phones would measure the text wider than it's drawn, and cut off the last line
+  reasonPlace: { position: 'absolute', left: 0, right: 0, top: ABOVE_REASON, alignItems: 'flex-end' },
+  reason: { maxWidth: 300, textAlign: 'right', color: colors.correction },
 });
