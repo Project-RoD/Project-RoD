@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   level: { marginTop: 93, alignItems: 'center' },
   text: { color: colors.text },
   soft: { color: colors.textSoft },
-  // Narrow, so the two lines are about the same length
-  soon: { color: colors.textSoft, textAlign: 'center', marginTop: 32, width: 184, alignSelf: 'center' },
+  // As wide as the longest line may be, so the list below stays where it is
+  soon: { color: colors.textSoft, textAlign: 'center', marginTop: 32, width: 240, alignSelf: 'center' },
   list: { marginTop: 34, marginHorizontal: 24, borderBottomWidth: 1, borderColor: colors.line },
 });

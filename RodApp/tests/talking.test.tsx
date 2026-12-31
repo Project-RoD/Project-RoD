@@ -80,7 +80,7 @@ let talk: ReturnType<typeof useTalking>;
 let root: ReturnType<typeof createRoot>;
 const look = (now: typeof talk) => { talk = now; };
 function Snakk() {
-  look(useTalking({ greeting: 'Hei!', onLevel: () => {} }));
+  look(useTalking({ greeting: { text: 'Hei!', translation: 'Hi!' }, onLevel: () => {} }));
   return null;
 }
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });

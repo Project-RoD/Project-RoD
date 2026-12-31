@@ -19,7 +19,7 @@ const newKey = (() => { let n = 0; return () => `written-${n++}`; })();
 
 type Options = {
   /** What RoD says in a new chat. Only shown on the screen, so it costs nothing */
-  greeting: string;
+  greeting: { text: string; translation: string | null };
   /** Sent for you when you come from a news article */
   articleQuestion: string;
   /** RoD answered while you were watching */
@@ -58,7 +58,7 @@ export function useWriting({ greeting, articleQuestion, onAnswer }: Options) {
       ];
       const isNew = opened.saved.length === 0;
       show(opened.chat);
-      setMessages(isNew && !article ? [{ key: 'greeting', you: false, text: greeting }, ...said] : said);
+      setMessages(isNew && !article ? [{ key: 'greeting', you: false, ...greeting }, ...said] : said);
       setDraft(written);
       setPhase('ready');
       if (article && conversationId === null && said.length === 0) deliver({ key: newKey(), text: articleQuestion });

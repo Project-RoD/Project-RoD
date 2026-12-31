@@ -45,7 +45,7 @@ let comeBackToTheApp: () => void;
 const onAnswer = jest.fn();
 const look = (now: typeof skriv) => { skriv = now; };
 function Skriv() {
-  look(useWriting({ greeting: 'Hei!', articleQuestion: 'Hva handler den om?', onAnswer }));
+  look(useWriting({ greeting: { text: 'Hei!', translation: 'Hi!' }, articleQuestion: 'Hva handler den om?', onAnswer }));
   return null;
 }
 const open = async () => {

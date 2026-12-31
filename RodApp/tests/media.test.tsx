@@ -3,7 +3,7 @@ import { act } from 'react';
 import { Linking } from 'react-native';
 import { createRoot, TestInstance } from 'test-renderer';
 import MediaScreen from '../app/(tabs)/media';
-import { useTexts } from '../constants/texts';
+import { allTexts } from '../constants/texts';
 import { publishedText } from '../utils/dates';
 import { NewsProvider } from '../utils/use_news';
 
@@ -139,7 +139,7 @@ test('a picture that fails goes away until next time', async () => {
 // When it's New Year's Day
 // Then it says yesterday, and the days before that have a date
 test('the date of an article around New Year', () => {
-  const { dates } = useTexts();
+  const { dates } = allTexts.norwegian;
   const when = (...date: [number, number, number]) => publishedText(new Date(...date), dates, new Date(2027, 0, 1, 8, 0));
 
   expect(when(2026, 11, 31)).toBe('i går');

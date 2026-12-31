@@ -7,6 +7,7 @@ import { SkyMotionProvider } from '../components/Sky';
 import { API_BASE_URL } from '../constants/config';
 import { colors, fontFiles } from '../constants/theme';
 import { SkyMovesProvider } from '../utils/use_calm';
+import { loadLastLevel } from '../utils/use_level';
 import { StartContext } from '../utils/use_start';
 import { getOrCreateUserId, levelIsChosen } from '../utils/user_manager';
 
@@ -31,7 +32,7 @@ export default function RootLayout() {
   // Every screen needs the user ID, so load it before showing any of them
   const loadUser = useCallback(async () => {
     try {
-      const { isNew } = await getOrCreateUserId();
+      const [{ isNew }] = await Promise.all([getOrCreateUserId(), loadLastLevel()]);
       setUser(isNew ? 'new' : 'ready');
     } catch (e) {
       console.warn('Could not load the user ID', e);

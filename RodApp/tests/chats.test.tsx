@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, TestInstance } from 'test-renderer';
 import ChatsScreen from '../app/chats';
-import { useTexts } from '../constants/texts';
+import { allTexts } from '../constants/texts';
 import { groupOf, whenText } from '../utils/dates';
 import type { SavedChat } from '../utils/talk_api';
 
@@ -80,7 +80,7 @@ test('chats are in groups, with the last message and when it was', async () => {
 // When the app says when they were
 // Then midnight is a new day, the same weekday a week ago is a date, and last year is shown with the year
 test('when a chat was', () => {
-  const { dates } = useTexts();
+  const { dates } = allTexts.norwegian;
   const when = (date: Date) => `${groupOf(date, NOW)} ${whenText(date, dates, NOW)}`;
 
   expect(when(new Date(2026, 11, 31, 0, 1))).toBe('today 00.01');

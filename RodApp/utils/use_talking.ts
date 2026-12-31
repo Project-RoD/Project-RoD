@@ -44,7 +44,7 @@ const newKey = (() => { let n = 0; return () => `new-${n++}`; })();
 
 type Options = {
   /** What RoD says in a new chat. Only shown on the screen, so it costs nothing */
-  greeting: string;
+  greeting: { text: string; translation: string | null };
   /** Gets the strength of the light, from 0 to 1, many times a second */
   onLevel: (level: number) => void;
 };
@@ -85,7 +85,7 @@ export function useTalking({ greeting, onLevel }: Options) {
         ? saved.map(({ id, role, content, translation }, i) => ({
           key: `saved-${i}`, id, you: role === 'user', text: content, translation: i === saved.length - 1 ? translation : null,
         }))
-        : [{ key: 'greeting', you: false, text: greeting }]);
+        : [{ key: 'greeting', you: false, ...greeting }]);
       setPhase(status === 'denied' ? 'noMic' : 'ready');
     } catch (e) {
       console.warn('Could not open the chat', e);

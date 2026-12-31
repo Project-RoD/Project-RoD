@@ -80,11 +80,11 @@ async function openHjem() {
 // When Hjem opens
 // Then it shows the newest article at that level. A1 gets A2, and with none at the level it's just the newest
 test.each([
-  ['A1', 'LettA2'], ['A2', 'LettA2'], ['B1', 'VanskeligB1'], ['C1', 'Nyest'],
+  ['A1', 'NewsLettA2'], ['A2', 'NyheterLettA2'], ['B1', 'NyheterVanskeligB1'], ['C1', 'NyheterNyest'],
 ])('the news on Hjem fits %s', async (level, shown) => {
   mockApi.getLevel.mockResolvedValue(level);
 
-  expect((await openHjem()).text()).toContain(`Nyheter${shown}Ordle`);
+  expect((await openHjem()).text()).toContain(`${shown}Ordle`);
 });
 
 // Given an article on Hjem, and a level that was chosen in Medier earlier
