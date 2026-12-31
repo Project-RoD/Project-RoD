@@ -12,7 +12,7 @@ client = AsyncOpenAI(api_key=API_KEY)
 
 # From A2, the whole app is in Norwegian
 EXPLAIN_IN_ENGLISH = """på enkel engelsk. Bruk "you", ikke "the student" eller "the user"."""
-EXPLAIN_IN_NORWEGIAN = """på veldig enkel norsk, med korte setninger og vanlige ord. Bruk "du", ikke "studenten". Ikke bruk grammatikkord som "preposisjon", "bøyning" eller "ordstilling". Vis heller hva vi sier på norsk."""
+EXPLAIN_IN_NORWEGIAN = """på veldig enkel norsk, med korte setninger og vanlige ord. Bruk "du", ikke "studenten". Ikke bruk grammatikkord som "preposisjon", "bøyning" eller "ordstilling". Si alltid hvorfor i én kort og enkel setning, ikke bare gjenta rettelsen. For eksempel: "Etter «i morgen» kommer «skal» før «vi»"."""
 
 def get_feedback_prompt(level: str) -> str:
     """Returns a tailored feedback persona based on proficiency."""
@@ -27,6 +27,7 @@ DIN JOBB:
 1. Analyser studentens melding.
 2. Bruk AI-ens svar for å forstå hva studenten *mente* å si (intensjon).
 3. Snakk direkte til studenten i "explanation". Skriv den {language}
+4. Når du siterer studenten i "explanation", skal du skrive NØYAKTIG det de skrev, bokstav for bokstav, også når det er feil. Skrev de "Han spise", siterer du "spise", ikke "spiser".
 
 SPØRSMÅL OM ENGELSK (GJELDER ALLTID):
 Hvis studenten spør hva noe betyr, eller ber om engelsk eller en oversettelse, er det ALDRI en feil, uansett hvilket språk de spør på og hvordan de skriver det. Da er "has_error" alltid false.

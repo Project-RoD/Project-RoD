@@ -165,3 +165,17 @@ def test_asking_for_english_is_never_a_mistake(app, checker, level):
     instructions = checker.requests[0][0]["content"]
     assert "ber om engelsk eller en oversettelse, er det ALDRI en feil" in instructions
     assert "Engelsk skal markeres som feil" not in instructions
+
+
+# Given someone at any level
+# When their message is checked
+# Then the checker is told to quote exactly what they wrote. From A2, it must also say why in one simple sentence
+@pytest.mark.parametrize("level", ["A1", "A2", "B1"])
+def test_explanations_quote_the_user_and_say_why(app, checker, level):
+    app.choose_level(level)
+
+    app.chat("Jeg gå til butikken")
+
+    instructions = checker.requests[0][0]["content"]
+    assert "NØYAKTIG det de skrev" in instructions
+    assert ("Si alltid hvorfor i én kort og enkel setning" in instructions) == (level != "A1")
