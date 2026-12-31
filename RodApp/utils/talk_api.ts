@@ -27,10 +27,11 @@ export async function getMessages(conversationId: number): Promise<SavedMessage[
   return (await read(response)).messages;
 }
 
-/** The corrections in a chat. The check runs after RoD has answered, so a new one comes a few seconds later. */
-export async function getCorrections(conversationId: number): Promise<SavedCorrection[]> {
+/** The corrections in a chat, or in all of them. The newest first. The check runs after RoD has answered, so a new one comes a few seconds later. */
+export async function getCorrections(conversationId: number | null): Promise<SavedCorrection[]> {
   const { id } = await getOrCreateUserId();
-  const { feedback } = await read(await ask(`${ENDPOINTS.FEEDBACK}/${conversationId}?user_id=${id}`));
+  const chat = conversationId === null ? '' : `/${conversationId}`;
+  const { feedback } = await read(await ask(`${ENDPOINTS.FEEDBACK}${chat}?user_id=${id}`));
   return feedback.map((item: { message_id: number; user_text: string; correction: string; explanation: string }) => ({
     messageId: item.message_id, said: item.user_text, right: item.correction, reason: item.explanation,
   }));

@@ -85,7 +85,12 @@ async def update_level(data: LevelUpdate):
 async def get_conversation_feedback(conversation_id: int, user_id: str):
     """Returns a list of grammar corrections for a specific chat."""
     require_owner(user_id, conversation_id)
-    return {"feedback": db.get_feedback_for_conversation(conversation_id)}
+    return {"feedback": db.get_feedback(user_id, conversation_id)}
+
+@app.get("/feedback")
+async def get_all_feedback(user_id: str):
+    """Returns the grammar corrections from all of the user's chats."""
+    return {"feedback": db.get_feedback(user_id)}
 
 async def run_grammar_check(msg_id: int, history: List[Dict], user_text: str, ai_response: str, level: str):
     """

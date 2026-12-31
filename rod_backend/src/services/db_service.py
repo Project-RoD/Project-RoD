@@ -326,17 +326,19 @@ def add_feedback(message_id: int, user_text: str, correction: str, explanation: 
     conn.commit()
     conn.close()
 
-def get_feedback_for_conversation(conversation_id: int) -> List[Dict]:
+def get_feedback(user_id: str, conversation_id: Optional[int] = None) -> List[Dict]:
+    """The corrections in one conversation, or in all of them. The newest first."""
     conn = get_connection()
     cursor = conn.cursor()
     query = """
         SELECT f.message_id, f.user_text, f.correction, f.explanation, f.created_at 
         FROM feedback f
         JOIN messages m ON f.message_id = m.id
-        WHERE m.conversation_id = ?
-        ORDER BY f.created_at DESC
+        JOIN conversations c ON m.conversation_id = c.id
+        WHERE c.user_id = ? AND (? IS NULL OR c.id = ?)
+        ORDER BY f.created_at DESC, f.id DESC
     """
-    rows = cursor.execute(query, (conversation_id,)).fetchall()
+    rows = cursor.execute(query, (user_id, conversation_id, conversation_id)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
 

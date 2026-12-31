@@ -90,4 +90,7 @@ test('a correction comes with the number of its message', async () => {
     { messageId: 3, said: 'Jeg skal butikken', right: 'Jeg skal til butikken', reason: 'You go to a place.' },
   ]);
   expect(mockFetch.mock.calls[0][0]).toBe('/feedback/7?user_id=kari');
+
+  await getCorrections(null);
+  expect(mockFetch.mock.calls[1][0]).toBe('/feedback?user_id=kari'); // From all chats
 });
