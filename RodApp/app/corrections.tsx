@@ -9,7 +9,7 @@ import { Sky } from '../components/Sky';
 import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
-import { goBack, talkInstead } from '../utils/conversation_routes';
+import { goBack, useTalkInstead } from '../utils/conversation_routes';
 import { compare, Correction, SavedCorrection } from '../utils/corrections';
 import { markSeen } from '../utils/seen_corrections';
 import { getCorrections } from '../utils/talk_api';
@@ -33,6 +33,7 @@ async function getItems(chat: string | undefined): Promise<Item[] | 'failed'> {
 export default function CorrectionsScreen() {
   const { corrections: texts, talk, write } = useTexts();
   const { bottom } = useSafeAreaInsets();
+  const talkInstead = useTalkInstead();
   const { chat } = useLocalSearchParams<{ chat?: string }>(); // "new" for a chat without messages, nothing for all chats
   const [items, setItems] = useState<Item[] | 'loading' | 'failed'>('loading');
 

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 
 // Snakk and Skriv show the same conversation, so they take each other's place. Going back then always leads to where
 // the conversation was opened, also with the phone's own back button.
@@ -11,8 +11,15 @@ export function goBack() {
   else router.replace('/');
 }
 
-/** From a screen on top of the conversation, such as Rettelser. Snakk takes the place of what is under it. */
-export function talkInstead() {
-  if (router.canGoBack()) router.back();
-  router.replace('/talk');
+/**
+ * For Rettelser and Samtaler. Snakk takes the place of the list, and of Skriv if that is under it.
+ * From Deg, the menu is under the list, and that has to stay.
+ */
+export function useTalkInstead() {
+  const navigation = useNavigation();
+  return () => {
+    const stack = navigation.getState();
+    if (stack?.routes[stack.index - 1]?.name === 'chat') router.back();
+    router.replace('/talk');
+  };
 }

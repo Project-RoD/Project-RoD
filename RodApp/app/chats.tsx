@@ -15,7 +15,7 @@ import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
 import { whenText } from '../utils/dates';
-import { goBack, talkInstead } from '../utils/conversation_routes';
+import { goBack, useTalkInstead } from '../utils/conversation_routes';
 import { openChat, startNewChat } from '../utils/current_chat';
 import { Chat, useChats } from '../utils/use_chats';
 
@@ -25,6 +25,7 @@ const toSkriv = () => router.dismissTo('/chat');
 export default function ChatsScreen() {
   const { chats: texts, talk, write } = useTexts();
   const { bottom } = useSafeAreaInsets();
+  const talkInstead = useTalkInstead();
   const { phase, groups, isRenaming, writing, ...chats } = useChats();
   const isEmpty = phase === 'ready' && groups.length === 0;
 
