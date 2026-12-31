@@ -11,7 +11,7 @@ import src.services.db_service as db
 from src.services.textgen_service import get_rod_response
 from src.services.stt_service import speech_to_text, UnusableRecording
 from src.services.tts_service import text_to_speech
-from src.services.grammar_check_service import analyze_grammar
+from src.services.grammar_check_service import analyze_grammar, changes_words
 import src.services.media_service as media
 
 app = FastAPI()
@@ -94,7 +94,7 @@ async def run_grammar_check(msg_id: int, history: List[Dict], user_text: str, ai
     print(f"🕵️ Checking grammar for: {user_text}")
     result = await analyze_grammar(history, user_text, ai_response, level)
     
-    if result and result.get("has_error"):
+    if result and result.get("has_error") and changes_words(user_text, result["correction"]):
         print(f"🚩 Feedback Generated ({level})")
         # Save to DB so the user can see it later in the feedback menu
         db.add_feedback(msg_id, user_text, result["correction"], result["explanation"])
@@ -191,7 +191,8 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
         "role": "assistant", 
         "content": response_text, 
         "translation": translation,
-        "conversation_id": conversation_id 
+        "conversation_id": conversation_id,
+        "user_message_id": msg_id # So the app knows which message a correction belongs to
     }
 
 

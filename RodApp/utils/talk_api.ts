@@ -1,5 +1,6 @@
 import { File } from 'expo-file-system';
 import { ENDPOINTS } from '../constants/config';
+import type { SavedCorrection } from './corrections';
 import { CurrentChat } from './current_chat';
 import { getOrCreateUserId } from './user_manager';
 
@@ -7,8 +8,14 @@ import { getOrCreateUserId } from './user_manager';
 
 const LONGEST_WAIT = 40 * 1000; // The buttons are hidden while RoD thinks, so it must not wait forever
 
-export type SavedMessage = { role: 'user' | 'assistant'; content: string; translation?: string | null };
-export type Answer = { text: string; translation: string | null; conversationId: number };
+export type SavedMessage = { id: number; role: 'user' | 'assistant'; content: string; translation?: string | null };
+export type Answer = {
+  text: string;
+  translation: string | null;
+  conversationId: number;
+  /** The message RoD answered */
+  messageId: number;
+};
 export type SpokenWord = { text: string; start: number; end: number }; // In seconds
 export type Voice = { url: string; words: SpokenWord[] };
 
@@ -18,6 +25,15 @@ export async function getMessages(conversationId: number): Promise<SavedMessage[
   const response = await ask(`${ENDPOINTS.GET_CHAT}/${conversationId}?user_id=${id}`);
   if (response.status === 404) return null;
   return (await read(response)).messages;
+}
+
+/** The corrections in a chat. The check runs after RoD has answered, so a new one comes a few seconds later. */
+export async function getCorrections(conversationId: number): Promise<SavedCorrection[]> {
+  const { id } = await getOrCreateUserId();
+  const { feedback } = await read(await ask(`${ENDPOINTS.FEEDBACK}/${conversationId}?user_id=${id}`));
+  return feedback.map((item: { message_id: number; user_text: string; correction: string; explanation: string }) => ({
+    messageId: item.message_id, said: item.user_text, right: item.correction, reason: item.explanation,
+  }));
 }
 
 /** What the user said, or null if there were no words in the recording. */
@@ -41,7 +57,12 @@ export async function getAnswer(chat: CurrentChat, message: string, talking: boo
     context_data: isNew ? chat.article : null,
     talking,
   }));
-  return { text: answer.content, translation: answer.translation ?? null, conversationId: answer.conversation_id };
+  return {
+    text: answer.content,
+    translation: answer.translation ?? null,
+    conversationId: answer.conversation_id,
+    messageId: answer.user_message_id,
+  };
 }
 
 export async function getVoice(text: string): Promise<Voice> {

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bubble, WaitingBubble } from '../components/Bubble';
-import { Button, IconButton } from '../components/Button';
+import { Button, ChangingIconButton, IconButton } from '../components/Button';
 import { CalmMessage } from '../components/CalmMessage';
 import { Icon } from '../components/Icon';
 import { Loading } from '../components/Loading';
@@ -14,6 +14,7 @@ import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
 import { leaveConversation, switchToTalking } from '../utils/conversation_routes';
+import { useCorrections } from '../utils/use_corrections';
 import { useVoice } from '../utils/use_voice';
 import { useWriting, WrittenMessage } from '../utils/use_writing';
 
@@ -30,6 +31,8 @@ export default function WriteScreen() {
   });
   const [correctionsAreOpen, setCorrectionsAreOpen] = useState(false);
   const { phase, messages, waiting } = writing;
+  const newest = messages.findLast(({ you, id }) => you && id !== undefined)?.id;
+  const corrections = useCorrections(writing.chat?.conversationId ?? null, newest);
 
   const send = () => {
     voice.stop();
@@ -59,8 +62,15 @@ export default function WriteScreen() {
             data={newestFirst}
             keyExtractor={(item) => (item === WAITING ? WAITING : item.key)}
             renderItem={({ item }) => (
-              item === WAITING ? <WaitingBubble /> : <Bubble message={item} onSendAgain={writing.sendAgain} />
+              item === WAITING ? <WaitingBubble /> : (
+                <Bubble
+                  message={item}
+                  correction={item.id === undefined ? null : corrections[item.id]}
+                  onSendAgain={writing.sendAgain}
+                />
+              )
             )}
+            extraData={corrections}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.messages}
@@ -110,6 +120,7 @@ function WriteField({ text, onChange, canSend, onSend }: WriteFieldProps) {
   const texts = useTexts().write;
   const { bottom } = useSafeAreaInsets();
   const keyboardIsOpen = useKeyboardIsOpen();
+  const hasText = !!text.trim();
   return (
     <View style={[styles.field, { marginBottom: keyboardIsOpen ? 12 : Math.max(28, bottom + 12) }]}>
       <TextInput
@@ -128,11 +139,13 @@ function WriteField({ text, onChange, canSend, onSend }: WriteFieldProps) {
         style={[type.body, styles.input]}
       />
       <View style={styles.fieldButton}>
-        {text.trim() ? (
-          <IconButton icon="send" look="light" label={texts.send} disabled={!canSend} onPress={onSend} />
-        ) : (
-          <IconButton icon="sound" look="light" label={texts.talk} onPress={switchToTalking} />
-        )}
+        <ChangingIconButton
+          icons={['sound', 'send']}
+          isChanged={hasText}
+          label={hasText ? texts.send : texts.talk}
+          disabled={hasText && !canSend}
+          onPress={hasText ? onSend : switchToTalking}
+        />
       </View>
     </View>
   );

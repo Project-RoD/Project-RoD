@@ -305,7 +305,7 @@ def get_messages(conversation_id: int) -> List[Dict]:
     conn = get_connection()
     cursor = conn.cursor()
     rows = cursor.execute("""
-        SELECT role, content, translation FROM messages
+        SELECT id, role, content, translation FROM messages
         WHERE conversation_id = ? 
         ORDER BY id ASC
     """, (conversation_id,)).fetchall()
@@ -330,7 +330,7 @@ def get_feedback_for_conversation(conversation_id: int) -> List[Dict]:
     conn = get_connection()
     cursor = conn.cursor()
     query = """
-        SELECT f.user_text, f.correction, f.explanation, f.created_at 
+        SELECT f.message_id, f.user_text, f.correction, f.explanation, f.created_at 
         FROM feedback f
         JOIN messages m ON f.message_id = m.id
         WHERE m.conversation_id = ?

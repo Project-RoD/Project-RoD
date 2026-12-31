@@ -26,6 +26,7 @@ export const colors = {
   starLocked: '#A3A8B3',
   mapRing: 'rgba(230, 234, 245, 0.06)',
   correction: '#F0BE90', // Only for corrections and mistakes
+  correctionStar: '#FFE7D0',
   mic: '#F1F2F4',
   micLight: '226, 233, 255', // Red, green and blue, because the light fades out
   // The words in Snakk, from the big message and outwards. They get dimmer by being see-through, which is much lighter work
@@ -61,11 +62,13 @@ export const type = {
   row: style(500, 18, 23),
   rowPlain: style(400, 18, 23),
   body: style(400, 17, 25),
+  bodyStrong: style(600, 17, 25),
   button: style(600, 17, 25),
   smallTitle: style(600, 16, 24),
   textButton: style(500, 16, 24),
   hint: style(400, 16, 24),
   description: style(400, 16, 23),
+  reason: style(400, 15, 21),
   label: style(400, 15, 20),
   labelStrong: style(600, 15, 20),
   menu: style(500, 14, 18),
