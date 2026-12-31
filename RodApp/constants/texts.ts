@@ -72,6 +72,31 @@ const norwegian = {
       text: 'Sjekk at du har nett, og prøv igjen.',
     },
   },
+  chats: {
+    title: 'Samtaler',
+    today: 'I dag',
+    thisWeek: 'Denne uka',
+    earlier: 'Tidligere',
+    newChat: 'Ny samtale',
+    rename: 'Gi nytt navn',
+    renameChats: 'Gi samtaler nytt navn',
+    nameOfChat: 'Navn på samtalen',
+    finished: 'Ferdig',
+    notSaved: 'Ikke lagret.',
+    loading: 'Henter samtalene',
+    empty: {
+      title: 'Ingen samtaler ennå',
+      text: 'Når du har snakket med RoD, finner du samtalen igjen her.',
+    },
+    failed: {
+      title: 'Fikk ikke hentet samtalene',
+      text: 'Sjekk at du har nett, og prøv igjen.',
+    },
+  },
+  dates: {
+    days: ['søn.', 'man.', 'tirs.', 'ons.', 'tors.', 'fre.', 'lør.'], // Sunday is day 0
+    months: ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'],
+  },
 };
 
 export type Texts = typeof norwegian;

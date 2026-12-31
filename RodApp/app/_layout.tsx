@@ -82,6 +82,10 @@ export default function RootLayout() {
           options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
         />
         <Stack.Screen
+          name="chats"
+          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
+        />
+        <Stack.Screen
           name="corrections"
           options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
         />
@@ -92,14 +96,6 @@ export default function RootLayout() {
             presentation: 'modal',
             headerShown: false,
             gestureEnabled: false 
-          }}
-        />
-        <Stack.Screen
-          name="history"
-          options={{
-            title: 'History',
-            presentation: 'modal',
-            headerShown: false,
           }}
         />
       </Stack>
