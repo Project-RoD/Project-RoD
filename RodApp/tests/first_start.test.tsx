@@ -1,14 +1,22 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
-import { act, useEffect as mockUseEffect, useState as mockUseState } from 'react';
+import { act, ReactNode, useState as mockUseState } from 'react';
 import { createRoot } from 'test-renderer';
 import RootLayout from '../app/_layout';
+import { useStart as mockUseStart } from '../utils/use_start';
 
-const mockUser = { isNew: true };
+const mockUser = { isNew: true, cannotLoad: false };
+const mockLevelIsChosen = jest.fn(async () => {});
 jest.mock('../utils/user_manager', () => ({
-  getOrCreateUserId: async () => ({ id: 'someone', isNew: mockUser.isNew }),
+  getOrCreateUserId: async () => {
+    if (mockUser.cannotLoad) throw new Error('Cannot read');
+    return { id: 'someone', isNew: mockUser.isNew };
+  },
+  levelIsChosen: () => mockLevelIsChosen(),
 }));
 jest.mock('../constants/config', () => ({ API_BASE_URL: 'http://localhost' }));
 jest.mock('../components/Sky', () => ({ SkyMotionProvider: ({ children }: { children: unknown }) => children }));
+jest.mock('../utils/use_calm', () => ({ SkyMovesProvider: ({ children }: { children: unknown }) => children }));
+jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 
 // The font: still loading, loaded or failed
 let mockSetFont: (font: [boolean, Error | null]) => void;
@@ -20,56 +28,64 @@ jest.mock('expo-font', () => ({
   },
 }));
 
-// Opening a screen only works while the app's screens (the Stack) are there
-const mockApp = { isShown: false, opened: [] as string[] };
+// Which screens can be opened right now
+let mockScreens: string[] = [];
+let mockStart: ReturnType<typeof mockUseStart>;
 jest.mock('expo-router', () => {
-  function Stack() {
-    mockUseEffect(() => {
-      mockApp.isShown = true;
-      return () => { mockApp.isShown = false; };
-    }, []);
-    return null;
+  function Stack({ children }: { children: ReactNode }) {
+    mockScreens = [];
+    mockStart = mockUseStart();
+    return children;
   }
-  Stack.Screen = function Screen() { return null; };
-  return {
-    Stack,
-    useRouter: () => ({}),
-    router: { push: (screen: string) => { if (mockApp.isShown) mockApp.opened.push(screen); } },
+  Stack.Screen = function Screen({ name }: { name: string }) {
+    mockScreens.push(name);
+    return null;
   };
+  Stack.Protected = function Protected({ guard, children }: { guard: boolean; children: ReactNode }) {
+    return guard ? children : null;
+  };
+  return { Stack };
 });
 
-const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
-const startApp = () => act(async () => { createRoot().render(<RootLayout />); });
+let root: ReturnType<typeof createRoot>;
+const startApp = () => act(async () => {
+  root = createRoot();
+  root.render(<RootLayout />);
+});
+const setFont = (...font: [boolean, Error | null]) => act(async () => mockSetFont(font));
 
 beforeEach(() => {
-  jest.useFakeTimers();
-  mockUser.isNew = true;
-  Object.assign(mockApp, { isShown: false, opened: [] });
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  Object.assign(mockUser, { isNew: true, cannotLoad: false });
+  mockLevelIsChosen.mockReset().mockResolvedValue(undefined);
+  mockScreens = [];
 });
-afterEach(() => { jest.useRealTimers(); });
+afterEach(() => act(async () => { root.unmount(); }));
 
-// Given a new user, and a font that takes longer to load than usual
-// When the font is ready
-// Then the app opens and asks for their level
-test('a slow font does not stop a new user from choosing a level', async () => {
+// Given a new user, and a font that is slow or can't be loaded
+// When the font is ready, or has failed
+// Then the app asks for their level, and there is no way around it
+test.each([[true, null], [false, new Error('No font')]])('a new user picks a level first', async (loaded, error) => {
   await startApp();
-  await wait(2000);
-  await act(async () => mockSetFont([true, null]));
-  await wait(1000);
+  expect(mockScreens).toEqual([]);
 
-  expect(mockApp.opened).toEqual(['/level_select']);
+  await setFont(loaded, error);
+
+  expect(mockScreens).toEqual(['welcome']);
 });
 
-// Given a new user, and a font that can't be loaded
-// When the app starts
-// Then it opens anyway, with the phone's own font, and asks for their level
-test('a font that fails does not stop a new user from choosing a level', async () => {
+// Given a new user who picks a level
+// When it's saved
+// Then the app opens, and the first screen is gone for good
+test('picking a level opens the app', async () => {
   await startApp();
-  await wait(2000);
-  await act(async () => mockSetFont([false, new Error('No font')]));
-  await wait(1000);
+  await setFont(true, null);
 
-  expect(mockApp.opened).toEqual(['/level_select']);
+  await act(() => mockStart.levelIsChosen());
+
+  expect(mockLevelIsChosen).toHaveBeenCalledTimes(1);
+  expect(mockScreens).toContain('(tabs)');
+  expect(mockScreens).not.toContain('welcome');
 });
 
 // Given someone who has used the app before
@@ -78,9 +94,24 @@ test('a font that fails does not stop a new user from choosing a level', async (
 test('a returning user is not asked for a level', async () => {
   mockUser.isNew = false;
   await startApp();
-  await act(async () => mockSetFont([true, null]));
-  await wait(1000);
+  await setFont(true, null);
 
-  expect(mockApp.isShown).toBe(true);
-  expect(mockApp.opened).toEqual([]);
+  expect(mockScreens).toContain('(tabs)');
+  expect(mockScreens).not.toContain('welcome');
+});
+
+// Given a phone that can't read the ID right now
+// When the app starts, and the user taps "Prøv igjen" once it works
+// Then they first see only the message, and then the app
+test('trying again after RoD could not start', async () => {
+  Object.assign(mockUser, { isNew: false, cannotLoad: true });
+  await startApp();
+  await setFont(true, null);
+  expect(mockScreens).toEqual(['start_failed']);
+
+  mockUser.cannotLoad = false;
+  await act(async () => mockStart.tryAgain());
+
+  expect(mockScreens).toContain('(tabs)');
+  expect(mockScreens).not.toContain('start_failed');
 });

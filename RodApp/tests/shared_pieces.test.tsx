@@ -18,6 +18,9 @@ async function show(element: ReactElement) {
   await act(async () => { root.render(element); });
   return root.container;
 }
+const words = (e: TestInstance): string => (
+  e.children.map((child) => (typeof child === 'string' ? child : words(child))).join('')
+);
 const withRole = (screen: TestInstance, role: string) => screen.queryAll((e) => e.props.accessibilityRole === role);
 const tap = (e: TestInstance) => act(async () => { e.props.onClick?.({ stopPropagation() {} }); });
 
@@ -66,14 +69,14 @@ test('a row is only a button when it opens something', async () => {
 });
 
 // Given a setting that is on or off
-// When you tap its switch
-// Then it asks for the opposite, and screen readers say what it was
+// When you tap anywhere on its row
+// Then it asks for the opposite, and screen readers say its name and what it was
 test.each([true, false])('a switch that is %s changes to the opposite', async (on) => {
   const onChange = jest.fn();
   const [control] = withRole(await show(<SwitchRow title="Les svarene høyt" on={on} onChange={onChange} />), 'switch');
   await tap(control);
 
-  expect(control.props.accessibilityLabel).toBe('Les svarene høyt');
+  expect(words(control)).toBe('Les svarene høyt');
   expect(control.props.accessibilityState.checked).toBe(on);
   expect(onChange).toHaveBeenCalledWith(!on);
 });

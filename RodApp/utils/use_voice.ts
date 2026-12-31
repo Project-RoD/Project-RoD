@@ -6,7 +6,7 @@ import { readAloud } from './read_aloud';
 import { readItem, saveItem } from './storage';
 import { getVoice } from './talk_api';
 
-const VOICE_KEY = 'rod_read_aloud_v1';
+export const VOICE_KEY = 'rod_read_aloud_v1';
 
 /** RoD's voice in Skriv. Off until you turn it on, because every reply that is read aloud costs money. */
 export function useVoice() {

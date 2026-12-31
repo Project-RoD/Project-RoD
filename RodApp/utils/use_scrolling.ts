@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanGestureConfig, TapGestureConfig, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import {
-  cancelAnimation, Easing, useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming,
+  cancelAnimation, Easing, useAnimatedReaction, useDerivedValue, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import {
   Block, follow, fromLine, GLIDE, glideFrom, messageAt, NEWEST, Place, placeMessages, Scroll, settle, Space, toLine,
 } from './floating_words';
+import { useCalm } from './use_calm';
 
 type Layout = { blocks: Block[]; space: Space };
 type Places = Record<string, Place>;
@@ -36,7 +37,7 @@ const OPENS_AFTER = 550; // First a message becomes the big one, and then its wo
 
 /** Moves the words in Snakk: with your finger, and by themselves when somebody says something. */
 export function useScrolling(canScroll: boolean, hasCorrection: (key: string) => boolean) {
-  const calm = useReducedMotion();
+  const calm = useCalm();
   const layout = useSharedValue<Layout | null>(null);
   const line = useSharedValue(0); // How far you have scrolled
   const late = useSharedValue<Places>({});
