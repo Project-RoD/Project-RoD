@@ -142,6 +142,28 @@ const norwegian = {
     present: 'feil plass',
     absent: 'ikke i ordet',
   },
+  settings: {
+    title: 'Innstillinger',
+    language: 'Språk',
+    level: 'Nivå',
+    soundAndMotion: 'Lyd og bevegelse',
+    readAloud: 'Les svarene høyt',
+    skyMoves: 'Himmelen følger telefonen',
+  },
+  level: {
+    title: 'Nivå',
+    about: {
+      A1: 'Jeg kan enkle ord og korte setninger.',
+      A2: 'Jeg klarer meg i hverdagen.',
+      B1: 'Jeg kan fortelle, forklare og si hva jeg mener.',
+    },
+    note: 'Nivået bestemmer hvordan RoD snakker til deg. Du kan bytte når som helst.',
+    notSaved: 'Fikk ikke lagret nivået. Prøv igjen.',
+  },
+  startFailed: {
+    title: 'RoD kom ikke i gang',
+    text: 'Prøv igjen om litt.',
+  },
   dates: {
     today: 'i dag',
     yesterday: 'i går',
@@ -152,6 +174,21 @@ const norwegian = {
     ],
     months: ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'],
   },
+};
+
+// The first launch is always in English, because we don't know the user's level yet
+export const firstLaunch = {
+  hello: 'Hei! I’m RoD.',
+  question: 'How’s your Norwegian?',
+  about: {
+    A1: 'I know simple words and short sentences.',
+    A2: 'I manage everyday situations.',
+    B1: 'I can explain things and say what I mean.',
+  },
+  note: 'RoD talks to you at this level. You can change it any time.',
+  choose: 'Choose a level',
+  start: (level: string) => `Start at ${level}`,
+  notSaved: 'Couldn’t save your level. Try again.',
 };
 
 export type Texts = typeof norwegian;

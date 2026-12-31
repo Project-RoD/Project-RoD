@@ -4,10 +4,11 @@ import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Animated, {
   SensorType, SharedValue, useAnimatedReaction, useAnimatedSensor, useAnimatedStyle, useFrameCallback,
-  useReducedMotion, useSharedValue,
+  useSharedValue,
 } from 'react-native-reanimated';
 import { colors } from '../constants/theme';
 import { DRAWN, layers, moveCloser, placeStars, Star, tiltFromGravity } from '../utils/sky';
+import { useCalm } from '../utils/use_calm';
 
 type Motion = { x: SharedValue<number>; y: SharedValue<number> };
 
@@ -20,7 +21,7 @@ const SkyMotion = createContext<(Motion & { watch: () => () => void }) | null>(n
 export function SkyMotionProvider({ children }: { children: ReactNode }) {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
-  const calm = useReducedMotion();
+  const calm = useCalm();
   const [watchers, setWatchers] = useState(0);
 
   const watch = useCallback(() => {

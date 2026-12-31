@@ -23,7 +23,7 @@ export default function GamesScreen() {
       </View>
       <View style={styles.texts}>
         <Text accessibilityRole="header" style={[type.gameTitle, styles.title]}>{texts.ordle.title}</Text>
-        <Text style={[type.gameAbout, styles.about]}>{about}</Text>
+        <Text style={[type.about, styles.about]}>{about}</Text>
         <Text style={[type.gameStatus, styles.status]}>{status}</Text>
         <Button text={button} onPress={() => router.navigate('/ordle')} />
       </View>

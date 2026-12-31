@@ -1,13 +1,14 @@
 import { ReactNode, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { Button } from '../../components/Button';
 import { Floating, Sky } from '../../components/Sky';
 import { Star } from '../../components/Star';
 import { useTexts } from '../../constants/texts';
 import { colors, type } from '../../constants/theme';
 import { DRAWN_MAP, fitMap, mapStars, NORTH_STAR, RINGS } from '../../utils/map_stars';
+import { useCalm } from '../../utils/use_calm';
 
 /** Kart, until the quests are ready. */
 export default function MapScreen() {
@@ -69,7 +70,7 @@ function At({ x, y, children }: { x: number; y: number; children: ReactNode }) {
 const wake = { '0%': { opacity: 0 }, '78%': { opacity: 0 }, '88%': { opacity: 0.9 }, '100%': { opacity: 0 } };
 
 function WakingStar({ after }: { after: number }) {
-  const calm = useReducedMotion();
+  const calm = useCalm();
   const isFocused = useIsFocused();
   if (calm) return null;
   return (

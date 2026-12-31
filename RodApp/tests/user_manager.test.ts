@@ -1,19 +1,21 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
 
 // Stands in for the phone's storage, a bit slow like the real one
-const mockPhone = { savedId: null as string | null, cannotRead: false, cannotSave: false };
+const ID = 'rod_user_id_v1';
+const mockPhone = { saved: {} as Record<string, string>, cannotRead: false, cannotSave: false };
 
 jest.mock('expo-secure-store', () => ({
-  getItemAsync: async () => {
+  getItemAsync: async (key: string) => {
     await new Promise((done) => setTimeout(done, 5));
     if (mockPhone.cannotRead) throw new Error('Cannot read');
-    return mockPhone.savedId;
+    return mockPhone.saved[key] ?? null;
   },
-  setItemAsync: async (_key: string, id: string) => {
+  setItemAsync: async (key: string, value: string) => {
     await new Promise((done) => setTimeout(done, 5));
     if (mockPhone.cannotSave) throw new Error('Cannot save');
-    mockPhone.savedId = id;
+    mockPhone.saved[key] = value;
   },
+  deleteItemAsync: async (key: string) => { delete mockPhone.saved[key]; },
 }));
 
 let mockNextId = 1;
@@ -26,7 +28,7 @@ function openApp(): typeof import('../utils/user_manager') {
 }
 
 beforeEach(() => {
-  Object.assign(mockPhone, { savedId: null, cannotRead: false, cannotSave: false });
+  Object.assign(mockPhone, { saved: {}, cannotRead: false, cannotSave: false });
 });
 
 // Given a phone that has never used RoD
@@ -38,27 +40,40 @@ test('two calls at once get the same ID', async () => {
   const [first, second] = await Promise.all([app.getOrCreateUserId(), app.getOrCreateUserId()]);
 
   expect(first.id).toBe(second.id);
-  expect(mockPhone.savedId).toBe(first.id);
+  expect(mockPhone.saved[ID]).toBe(first.id);
 });
 
 // Given someone who already uses RoD
 // When they open the app
 // Then they keep their ID, and don't count as new
 test('a returning user keeps their ID', async () => {
-  mockPhone.savedId = 'existing-id';
+  mockPhone.saved = { [ID]: 'existing-id' };
 
   expect(await openApp().getOrCreateUserId()).toEqual({ id: 'existing-id', isNew: false });
 });
 
-// Given a new user
-// When they open the app for the first and the second time
-// Then they only count as new the first time
-test('a user is only new the first time', async () => {
+// Given a new user who closes the app before picking a level
+// When they open it again
+// Then they still count as new, so the app asks again
+test('a user is new until they pick a level', async () => {
   const first = await openApp().getOrCreateUserId();
   const second = await openApp().getOrCreateUserId();
 
   expect(first.isNew).toBe(true);
-  expect(second).toEqual({ id: first.id, isNew: false });
+  expect(second).toEqual({ id: first.id, isNew: true });
+});
+
+// Given a new user
+// When they pick a level
+// Then they never count as new again, and keep their ID
+test('a user who picked a level is not new', async () => {
+  const app = openApp();
+  const { id } = await app.getOrCreateUserId();
+
+  await app.levelIsChosen();
+
+  expect(await app.getOrCreateUserId()).toEqual({ id, isNew: false });
+  expect(await openApp().getOrCreateUserId()).toEqual({ id, isNew: false });
 });
 
 // Given a phone that can't read or save the ID
@@ -81,5 +96,5 @@ test('trying again works', async () => {
   mockPhone.cannotSave = false;
   const user = await app.getOrCreateUserId();
 
-  expect(mockPhone.savedId).toBe(user.id);
+  expect(mockPhone.saved[ID]).toBe(user.id);
 });

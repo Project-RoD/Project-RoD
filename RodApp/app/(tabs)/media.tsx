@@ -2,7 +2,6 @@ import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
-import { useReducedMotion } from 'react-native-reanimated';
 import { Button } from '../../components/Button';
 import { CalmMessage } from '../../components/CalmMessage';
 import { Loading } from '../../components/Loading';
@@ -13,6 +12,7 @@ import { colors, type } from '../../constants/theme';
 import { startNewChat } from '../../utils/current_chat';
 import { publishedText } from '../../utils/dates';
 import type { Article } from '../../utils/talk_api';
+import { useCalm } from '../../utils/use_calm';
 import { useNews } from '../../utils/use_news';
 
 // Only for the news: NRK writes nothing at A1. Songs, videos and books can be easier
@@ -44,7 +44,7 @@ function News({ articles }: { articles: Article[] }) {
   const { news: texts, dates } = useTexts();
   const { chosen, choose, level, setLevel } = useNews();
   const extraTop = useExtraTop();
-  const calm = useReducedMotion();
+  const calm = useCalm();
 
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => { page.current?.scrollTo({ y: 0, animated: !calm }); }, [chosen, calm]);

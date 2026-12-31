@@ -1,8 +1,9 @@
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { colors, type } from '../constants/theme';
 import { Icon } from './Icon';
+import { useCalm } from '../utils/use_calm';
 
 type RowProps = {
   title: string;
@@ -48,7 +49,7 @@ type SwitchRowProps = { title: string; on: boolean; onChange: (on: boolean) => v
 
 /** A row that turns something on or off. */
 export function SwitchRow({ title, on, onChange }: SwitchRowProps) {
-  const calm = useReducedMotion();
+  const calm = useCalm();
   const slide = { transitionDuration: calm ? 0 : 300 };
   return (
     <Row title={title}>

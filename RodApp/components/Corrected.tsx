@@ -1,9 +1,10 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, StyleProp, StyleSheet, Text, TextStyle, useWindowDimensions, View } from 'react-native';
-import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
+import Animated, { cubicBezier } from 'react-native-reanimated';
 import { colors, type } from '../constants/theme';
 import { Correction, placeWords, Size, STAR, Word } from '../utils/corrections';
 import { Star } from './Star';
+import { useCalm } from '../utils/use_calm';
 
 const SOFT_STOP = cubicBezier(0.2, 0.7, 0.2, 1);
 const appear = { from: { opacity: 0 }, to: { opacity: 1 } };
@@ -35,7 +36,7 @@ export function usePlacedWords(correction: Correction, { isOpen, maxWidth, look 
   const { said, right, isWhole } = correction;
   const { space, fontScale } = look;
   const textSize = look.words.fontSize! * fontScale;
-  const calm = useReducedMotion();
+  const calm = useCalm();
   const [isNew] = useState(() => !seen.has(correction));
   useEffect(() => { seen.add(correction); }, [correction]);
 
@@ -194,7 +195,7 @@ type ReasonProps = { text: string; isOpen: boolean };
 
 /** Why it's better that way. Makes room for itself under the message when it opens. */
 export function Reason({ text, isOpen }: ReasonProps) {
-  const calm = useReducedMotion();
+  const calm = useCalm();
   const [height, setHeight] = useState(0);
   return (
     <Animated.View

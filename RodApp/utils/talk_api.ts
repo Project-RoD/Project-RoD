@@ -89,6 +89,11 @@ export async function getLevel(): Promise<string> {
   return (await read(await ask(`${ENDPOINTS.USER_LEVEL}/${id}`))).level;
 }
 
+export async function saveLevel(level: string) {
+  const { id } = await getOrCreateUserId();
+  await read(await post(ENDPOINTS.USER_LEVEL, { user_id: id, level }));
+}
+
 /** Counts today as a day with practice. Talking and writing with RoD already do. */
 export async function savePractice() {
   const { id } = await getOrCreateUserId();

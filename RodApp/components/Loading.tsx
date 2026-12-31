@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { Star } from './Star';
+import { useCalm } from '../utils/use_calm';
 
 const twinkle = { '0%': { opacity: 0.18 }, '45%': { opacity: 1 }, '100%': { opacity: 0.18 } };
 
 /** Three small stars that twinkle one after the other, while RoD thinks or something loads. */
 export function TwinklingStars({ label }: { /** What we are waiting for, read aloud by screen readers */ label: string }) {
-  const calm = useReducedMotion();
+  const calm = useCalm();
   return (
     <View
       accessible

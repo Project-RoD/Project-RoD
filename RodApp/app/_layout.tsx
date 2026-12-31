@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { router, Stack } from 'expo-router';
-import { Text, TouchableOpacity, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Stack } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SkyMotionProvider } from '../components/Sky';
 import { API_BASE_URL } from '../constants/config';
 import { colors, fontFiles } from '../constants/theme';
-import { getOrCreateUserId } from '../utils/user_manager';
+import { SkyMovesProvider } from '../utils/use_calm';
+import { StartContext } from '../utils/use_start';
+import { getOrCreateUserId, levelIsChosen } from '../utils/user_manager';
 
+// Only developers see this
 function MissingServerAddress() {
   return (
     <View style={styles.missing}>
@@ -20,21 +23,8 @@ function MissingServerAddress() {
   );
 }
 
-function CouldNotLoadUser({ onRetry }: { onRetry: () => void }) {
-  return (
-    <View style={styles.missing}>
-      <Text style={styles.missingTitle}>Something went wrong</Text>
-      <Text style={styles.missingText}>RoD couldn&apos;t load your profile on this device.</Text>
-      <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
-        <Text style={styles.retryText}>Try again</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
 export default function RootLayout() {
-  const [userStatus, setUserStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [isNewUser, setIsNewUser] = useState(false);
+  const [user, setUser] = useState<'loading' | 'new' | 'ready' | 'failed'>('loading');
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   const fontReady = fontsLoaded || !!fontError; // Without the font, the app still works with the phone's own
 
@@ -42,75 +32,60 @@ export default function RootLayout() {
   const loadUser = useCallback(async () => {
     try {
       const { isNew } = await getOrCreateUserId();
-      setIsNewUser(isNew);
-      setUserStatus('ready');
+      setUser(isNew ? 'new' : 'ready');
     } catch (e) {
-      console.error('Failed to load the user ID', e);
-      setUserStatus('failed');
+      console.warn('Could not load the user ID', e);
+      setUser('failed');
     }
   }, []);
-
   useEffect(() => { loadUser(); }, [loadUser]);
 
-  // Ask a new user for their level, but only once the screens below are there to open it in
-  const askForLevel = isNewUser && userStatus === 'ready' && fontReady;
-  useEffect(() => {
-    if (!askForLevel) return;
-    const timer = setTimeout(() => router.push('/level_select'), 500);
-    return () => clearTimeout(timer);
-  }, [askForLevel]);
+  const start = useMemo(() => ({
+    tryAgain: loadUser,
+    levelIsChosen: async () => {
+      await levelIsChosen();
+      setUser('ready');
+    },
+  }), [loadUser]);
 
   if (!API_BASE_URL) return <MissingServerAddress />;
-  if (userStatus === 'loading') return null;
-  if (!fontReady) return null;
-  if (userStatus === 'failed') return <CouldNotLoadUser onRetry={loadUser} />;
+  if (user === 'loading' || !fontReady) return null;
 
+  // A new user picks a level before anything else, also if the app was closed in the middle of it
+  const first = user === 'failed' ? 'start_failed' : user === 'new' ? 'welcome' : '(tabs)';
   return (
-    <SkyMotionProvider>
-      <StatusBar style="dark" />
-      <Stack>
-        <Stack.Screen 
-          name="(tabs)" 
-          options={{ headerShown: false }} 
-        />
-        <Stack.Screen
-          name="chat"
-          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
-        />
-        <Stack.Screen
-          name="talk"
-          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
-        />
-        <Stack.Screen
-          name="chats"
-          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
-        />
-        <Stack.Screen
-          name="ordle"
-          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
-        />
-        <Stack.Screen
-          name="corrections"
-          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
-        />
-        <Stack.Screen
-          name="level_select"
-          options={{
-            title: 'Select Level',
-            presentation: 'modal',
-            headerShown: false,
-            gestureEnabled: false 
-          }}
-        />
-      </Stack>
-    </SkyMotionProvider>
+    <StartContext value={start}>
+      <SkyMovesProvider>
+        <SkyMotionProvider>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
+          >
+            <Stack.Protected guard={user === 'ready'} redirectTo={first}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="chat" />
+              <Stack.Screen name="talk" />
+              <Stack.Screen name="chats" />
+              <Stack.Screen name="corrections" />
+              <Stack.Screen name="ordle" />
+              <Stack.Screen name="settings" />
+              <Stack.Screen name="level" />
+            </Stack.Protected>
+            <Stack.Protected guard={user === 'new'} redirectTo={first}>
+              <Stack.Screen name="welcome" />
+            </Stack.Protected>
+            <Stack.Protected guard={user === 'failed'} redirectTo={first}>
+              <Stack.Screen name="start_failed" />
+            </Stack.Protected>
+          </Stack>
+        </SkyMotionProvider>
+      </SkyMovesProvider>
+    </StartContext>
   );
 }
 
 const styles = StyleSheet.create({
-  missing: { flex: 1, justifyContent: 'center', padding: 30, backgroundColor: 'white' },
-  missingTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 10 },
-  missingText: { fontSize: 16, lineHeight: 24 },
-  retryButton: { marginTop: 20, padding: 14, borderRadius: 10, backgroundColor: '#007AFF', alignItems: 'center' },
-  retryText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
+  missing: { flex: 1, justifyContent: 'center', padding: 30, backgroundColor: colors.background },
+  missingTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 10, color: colors.text },
+  missingText: { fontSize: 16, lineHeight: 24, color: colors.textSoft },
 });
