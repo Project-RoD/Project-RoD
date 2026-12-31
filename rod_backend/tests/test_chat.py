@@ -232,3 +232,22 @@ def test_a_failed_first_message_leaves_no_empty_chat(app, rod, talking):
     app.send("Hei", new_chat=True, talking=talking)
 
     assert [chat["title"] for chat in app.history()] == ["Jeg liker fotball"]
+
+
+# Given two chats
+# When the user goes back to the older one and writes there
+# Then it comes first in the list, with RoD's last answer and the time it was used
+def test_the_chat_you_used_last_comes_first(app, rod, set_date):
+    set_date("2026-12-01")
+    first = app.chat("Jeg liker fotball")["conversation_id"]
+    set_date("2026-12-02")
+    second = app.chat("Jeg liker kaffe", new_chat=True)["conversation_id"]
+    set_date("2026-12-03")
+    rod.answer = "Hvem vant kampen?"
+    app.chat("Jeg så en kamp", conversation_id=first)
+
+    chats = app.history()
+
+    assert [chat["id"] for chat in chats] == [first, second]
+    assert chats[0]["last_message"] == "Hvem vant kampen?"
+    assert [chat["date"][:10] for chat in chats] == ["2026-12-03", "2026-12-02"]

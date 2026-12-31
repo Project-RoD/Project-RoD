@@ -16,6 +16,7 @@ export type Answer = {
   /** The message RoD answered */
   messageId: number;
 };
+export type SavedChat = { id: number; title: string; lastMessage: string; lastUsed: Date };
 export type SpokenWord = { text: string; start: number; end: number }; // In seconds
 export type Voice = { url: string; words: SpokenWord[] };
 
@@ -35,6 +36,20 @@ export async function getCorrections(conversationId: number | null): Promise<Sav
   return feedback.map((item: { message_id: number; user_text: string; correction: string; explanation: string }) => ({
     messageId: item.message_id, said: item.user_text, right: item.correction, reason: item.explanation,
   }));
+}
+
+/** Every chat. The one that was used last comes first. */
+export async function getChats(): Promise<SavedChat[]> {
+  const { id: userId } = await getOrCreateUserId();
+  const { conversations } = await read(await ask(`${ENDPOINTS.HISTORY}/${userId}`));
+  return conversations.map((chat: { id: number; title: string; last_message: string; date: string }) => ({
+    id: chat.id, title: chat.title, lastMessage: chat.last_message, lastUsed: new Date(chat.date),
+  }));
+}
+
+export async function renameChat(id: number, title: string) {
+  const { id: userId } = await getOrCreateUserId();
+  await read(await post(`${ENDPOINTS.CONVERSATIONS}/${id}`, { user_id: userId, title }, 'PATCH'));
 }
 
 /** What the user said, or null if there were no words in the recording. */
@@ -70,8 +85,8 @@ export async function getVoice(text: string): Promise<Voice> {
   return read(await post(ENDPOINTS.SYNTHESIZE, { text }));
 }
 
-function post(url: string, body: object) {
-  return ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+function post(url: string, body: object, method = 'POST') {
+  return ask(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 async function ask(url: string, options: RequestInit = {}) {

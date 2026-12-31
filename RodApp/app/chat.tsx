@@ -1,11 +1,11 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bubble, WaitingBubble } from '../components/Bubble';
 import { Button, ChangingIconButton, IconButton } from '../components/Button';
 import { CalmMessage } from '../components/CalmMessage';
+import { Changing } from '../components/Changing';
 import { Icon } from '../components/Icon';
 import { Loading } from '../components/Loading';
 import { Sky } from '../components/Sky';
@@ -48,7 +48,7 @@ export default function WriteScreen() {
     <View style={styles.screen}>
       <Sky brightness={0.4} />
       <TopBar onBack={goBack} title={<VoiceSwitch isOn={voice.isOn} onPress={voice.toggle} />}>
-        <IconButton icon="list" label={write.chats} onPress={() => router.push('/history')} />
+        <IconButton icon="list" label={write.chats} onPress={() => router.push('/chats')} />
         <IconButton
           icon="lightbulb"
           label={hasNew ? write.newCorrection : write.corrections}
@@ -111,19 +111,6 @@ function VoiceSwitch({ isOn, onPress }: { isOn: boolean; onPress: () => void }) 
         after={<Icon name="speakerOn" size={22} color={colors.text} />}
       />
     </Pressable>
-  );
-}
-
-/** Fades from one icon to another in the same place. */
-function Changing({ isChanged, before, after }: { isChanged: boolean; before: ReactNode; after: ReactNode }) {
-  const fade = (shown: boolean) => ({
-    opacity: shown ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: '0.3s' as const,
-  });
-  return (
-    <View>
-      <Animated.View style={fade(!isChanged)}>{before}</Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, fade(isChanged)]}>{after}</Animated.View>
-    </View>
   );
 }
 

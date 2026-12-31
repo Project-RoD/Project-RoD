@@ -240,10 +240,17 @@ def update_conversation_title(conversation_id: int, new_title: str):
     conn.close()
 
 def get_user_conversations(user_id: str) -> List[Dict]:
+    """The user's chats with their last message. The one that was used last comes first."""
     conn = get_connection()
     cursor = conn.cursor()
     
-    query = "SELECT id, title, created_at FROM conversations WHERE user_id = ? ORDER BY created_at DESC"
+    query = """
+        SELECT c.id, c.title, m.content AS last_message, m.created_at AS last_used
+        FROM conversations c
+        JOIN messages m ON m.id = (SELECT MAX(id) FROM messages WHERE conversation_id = c.id)
+        WHERE c.user_id = ?
+        ORDER BY m.id DESC
+    """
     rows = cursor.execute(query, (user_id,)).fetchall()
     
     results = []
@@ -264,8 +271,9 @@ def get_user_conversations(user_id: str) -> List[Dict]:
 
         results.append({
             "id": row["id"],
-            "date": row["created_at"],
-            "title": display_title
+            "date": row["last_used"],
+            "title": display_title,
+            "last_message": row["last_message"]
         })
 
     conn.close()
