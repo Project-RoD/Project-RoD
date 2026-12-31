@@ -93,7 +93,23 @@ const norwegian = {
       text: 'Sjekk at du har nett, og prøv igjen.',
     },
   },
+  news: {
+    title: 'Nyheter',
+    discuss: 'Diskuter med RoD',
+    read: 'Les hos NRK',
+    level: 'Nivå',
+    all: 'Alle',
+    noMore: (level: string) => `Ikke mer på ${level} akkurat nå.`,
+    none: (level: string) => `Ingenting på ${level} ennå. Her er noe annet.`,
+    loading: 'Henter nyhetene',
+    failed: {
+      title: 'Fikk ikke hentet nyhetene',
+      text: 'Sjekk at du har nett, og prøv igjen.',
+    },
+  },
   dates: {
+    today: 'i dag',
+    yesterday: 'i går',
     days: ['søn.', 'man.', 'tirs.', 'ons.', 'tors.', 'fre.', 'lør.'], // Sunday is day 0
     months: ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'],
   },

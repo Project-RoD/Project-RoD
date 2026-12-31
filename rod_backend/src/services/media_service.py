@@ -4,6 +4,7 @@ from openai import AsyncOpenAI
 import os
 from dotenv import load_dotenv
 import asyncio
+from datetime import datetime
 from typing import Optional
 import src.services.db_service as db
 
@@ -49,7 +50,8 @@ async def rate_difficulty(title: str, summary: str) -> Optional[str]:
     level = content.strip(' ."\n').upper()
     return level if level in LEVELS else None
 
-def extract_image(entry) -> str:
+def extract_image(entry) -> Optional[str]:
+    """NRK's own picture, or None if the article has none."""
     if 'media_content' in entry:
         media = sorted(entry.media_content, key=lambda x: int(x.get('width', 0)), reverse=True)
         if media: return str(media[0]['url'])
@@ -57,7 +59,12 @@ def extract_image(entry) -> str:
         soup = BeautifulSoup(str(entry.summary), 'html.parser')
         img = soup.find('img')
         if img and img.get('src'): return str(img['src'])
-    return "https://static.nrk.no/nrk-gfx/nrk-logo-white-720.png"
+    return None
+
+def published_at(entry) -> Optional[str]:
+    """When NRK published it, in UTC. The app shows it in the time of the phone."""
+    time = entry.get('published_parsed')
+    return f"{datetime(*time[:6]).isoformat()}Z" if time else None
 
 def clean_summary(html_summary: str) -> str:
     if not html_summary: return ""
@@ -84,7 +91,8 @@ async def save_new_articles():
             "link": str(entry.get('link', '')),
             "image_url": extract_image(entry),
             "level": None,
-            "source": "NRK"
+            "source": "NRK",
+            "published_at": published_at(entry)
         })
 
 async def rate_new_articles():

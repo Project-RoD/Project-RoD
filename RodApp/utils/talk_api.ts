@@ -18,6 +18,16 @@ export type Answer = {
 };
 /** A new chat has no title yet */
 export type SavedChat = { id: number; title: string | null; lastMessage: string; lastUsed: Date };
+export type Article = {
+  link: string;
+  title: string;
+  summary: string;
+  picture: string | null;
+  /** null until it has been rated */
+  level: string | null;
+  /** When NRK published it. null for the few without a date */
+  published: Date | null;
+};
 export type SpokenWord = { text: string; start: number; end: number }; // In seconds
 export type Voice = { url: string; words: SpokenWord[] };
 
@@ -51,6 +61,17 @@ export async function getChats(): Promise<SavedChat[]> {
 export async function renameChat(id: number, title: string) {
   const { id: userId } = await getOrCreateUserId();
   await read(await post(`${ENDPOINTS.CONVERSATIONS}/${id}`, { user_id: userId, title }, 'PATCH'));
+}
+
+/** The saved news. The backend then looks for more, so new articles and levels come the next time. */
+export async function getNews(): Promise<Article[]> {
+  const { articles } = await read(await ask(ENDPOINTS.MEDIA_NEWS));
+  return articles.map((article: {
+    link: string; title: string; summary: string; image_url: string | null; level: string | null; published_at: string | null;
+  }) => ({
+    link: article.link, title: article.title, summary: article.summary, picture: article.image_url, level: article.level,
+    published: article.published_at ? new Date(article.published_at) : null,
+  }));
 }
 
 /** What the user said, or null if there were no words in the recording. */

@@ -3,6 +3,7 @@ import { Tabs, useRouter } from 'expo-router';
 import { AppState, Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { DeviceEventEmitter } from 'react-native';
 import { Menu } from '../../components/Menu';
+import { NewsProvider } from '../../utils/use_news';
 import { ENDPOINTS } from '../../constants/config';
 import { getOrCreateUserId } from '../../utils/user_manager';
 
@@ -82,13 +83,15 @@ const streakAndProfile = { headerLeft: () => <StreakCounter />, headerRight: () 
 // The Main Layout
 export default function TabLayout() {
   return (
-    <Tabs tabBar={(props) => <Menu {...props} />} backBehavior="history">
-      <Tabs.Screen name="index" options={{ title: '', ...centeredHeader, ...streakAndProfile }} />
-      <Tabs.Screen name="map" options={{ headerShown: false }} />
-      <Tabs.Screen name="media" options={{ headerShown: false }} />
-      <Tabs.Screen name="games" options={{ title: 'Game Hub', ...centeredHeader, ...streakAndProfile }} />
-      <Tabs.Screen name="you" options={{ headerShown: false }} />
-    </Tabs>
+    <NewsProvider>
+      <Tabs tabBar={(props) => <Menu {...props} />} backBehavior="history">
+        <Tabs.Screen name="index" options={{ title: '', ...centeredHeader, ...streakAndProfile }} />
+        <Tabs.Screen name="map" options={{ headerShown: false }} />
+        <Tabs.Screen name="media" options={{ headerShown: false }} />
+        <Tabs.Screen name="games" options={{ title: 'Game Hub', ...centeredHeader, ...streakAndProfile }} />
+        <Tabs.Screen name="you" options={{ headerShown: false }} />
+      </Tabs>
+    </NewsProvider>
   );
 }
 

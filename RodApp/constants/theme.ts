@@ -24,6 +24,7 @@ export const colors = {
   line: 'rgba(255, 255, 255, 0.1)',
   star: '#FFFFFF',
   starLocked: '#A3A8B3',
+  picture: '8, 9, 12', // Red, green and blue. Pictures fade into this
   mapRing: 'rgba(230, 234, 245, 0.06)',
   correction: '#F0BE90', // Only for corrections and mistakes
   correctionStar: '#FFE7D0',
@@ -59,6 +60,7 @@ export const type = {
   screenTitle: style(500, 38, 43, -0.03),
   newsHeadline: style(500, 30, 35, -0.03),
   sectionTitle: style(500, 24, 30, -0.02),
+  tabTitle: style(500, 24, 32, -0.02),
   row: style(500, 18, 23),
   rowPlain: style(400, 18, 23),
   body: style(400, 17, 25),
@@ -73,6 +75,7 @@ export const type = {
   said: style(400, 17, 24),
   hint: style(400, 16, 24),
   description: style(400, 16, 23),
+  published: style(400, 16, 20),
   reason: style(400, 15, 21),
   label: style(400, 15, 20),
   labelStrong: style(600, 15, 20),

@@ -82,9 +82,14 @@ def init_db():
         image_url TEXT,
         level TEXT,
         source TEXT,
-        created_at TEXT
+        created_at TEXT,
+        published_at TEXT
     )
     """)
+    # Databases made before v0.10 don't have the date yet
+    columns = [row["name"] for row in cursor.execute("PRAGMA table_info(media_cache)")]
+    if "published_at" not in columns:
+        cursor.execute("ALTER TABLE media_cache ADD COLUMN published_at TEXT")
     
     conn.commit()
     conn.close()
@@ -355,24 +360,25 @@ def get_feedback(user_id: str, conversation_id: Optional[int] = None) -> List[Di
 
 # MEDIA HUB
 def save_media_item(item: Dict):
-    """Saves a single media item if it doesn't exist."""
+    """Saves a single media item. If it's already there, it only gets what older versions of RoD didn't save."""
     conn = get_connection()
     cursor = conn.cursor()
     try:
         cursor.execute("""
-            INSERT OR IGNORE INTO media_cache (link, title, summary, image_url, level, source, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (item['link'], item['title'], item['summary'], item['image_url'], item['level'], item['source'], datetime.now().isoformat()))
+            INSERT INTO media_cache (link, title, summary, image_url, level, source, created_at, published_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(link) DO UPDATE SET image_url = excluded.image_url, published_at = excluded.published_at
+        """, (item['link'], item['title'], item['summary'], item['image_url'], item['level'], item['source'],
+              datetime.now().isoformat(), item['published_at']))
         conn.commit()
     finally:
         conn.close()
 
 def get_cached_media(limit=20) -> List[Dict]:
-    """Returns stored articles sorted by newest."""
+    """The articles that were published last come first. Those without a date come after them."""
     conn = get_connection()
     cursor = conn.cursor()
-    # Get most recent
-    rows = cursor.execute("SELECT * FROM media_cache ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    rows = cursor.execute("SELECT * FROM media_cache ORDER BY published_at DESC, created_at DESC LIMIT ?", (limit,)).fetchall()
     conn.close()
     return [dict(row) for row in rows]
 

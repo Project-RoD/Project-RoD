@@ -1,18 +1,28 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act } from 'react';
-import { createRoot } from 'test-renderer';
+import { Linking } from 'react-native';
+import { createRoot, TestInstance } from 'test-renderer';
 import MediaScreen from '../app/(tabs)/media';
+import { useTexts } from '../constants/texts';
+import { publishedText } from '../utils/dates';
+import { NewsProvider } from '../utils/use_news';
 
 jest.mock('../constants/config', () => ({ ENDPOINTS: { MEDIA_NEWS: 'http://localhost/media/news' } }));
-jest.mock('../utils/current_chat', () => ({}));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'View' }));
+jest.mock('expo-file-system', () => ({}));
+jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('../components/Sky', () => ({ Sky: () => null, Floating: 'View' }));
+jest.mock('react-native-reanimated', () => ({ __esModule: true, default: { View: 'View' }, useReducedMotion: () => false }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+const mockStartNewChat = jest.fn(async (_article: object) => {});
+jest.mock('../utils/current_chat', () => ({ startNewChat: (article: object) => mockStartNewChat(article) }));
 
 // Medier stays in the background when you go to another screen, so opening it again only gives it focus
 let mockOpen: () => void;
+const mockNavigate = jest.fn();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
-    useRouter: () => ({}),
+    router: { navigate: (to: string) => mockNavigate(to) },
     useFocusEffect: (onOpen: () => void) => {
       mockOpen = onOpen;
       useEffect(() => { onOpen(); }, [onOpen]);
@@ -20,32 +30,140 @@ jest.mock('expo-router', () => {
   };
 });
 
-type News = { title: string; level: string | null }[];
+type News = { title: string; level: string | null; published_at?: string }[];
 const answer = (news: News, ok = true) => ({
-  ok, json: async () => ({ articles: news.map((article) => ({ ...article, link: article.title })) }),
+  ok,
+  json: async () => ({
+    articles: news.map((article) => ({ summary: 'Kort fortalt.', ...article, link: `https://nrk.no/${article.title}` })),
+  }),
 }) as Response;
 const mockFetch = jest.fn<() => Promise<Response>>();
 
 const MINUTE = 60 * 1000;
-let now = 0;
 beforeEach(() => {
-  now = 1_000_000;
-  jest.spyOn(Date, 'now').mockImplementation(() => now);
-  jest.spyOn(console, 'error').mockImplementation(() => {});
+  jest.useFakeTimers({ now: new Date(2026, 11, 31, 20, 0) });
+  jest.clearAllMocks();
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockFetch.mockReset();
   globalThis.fetch = mockFetch as unknown as typeof fetch;
 });
 
 let root: ReturnType<typeof createRoot>;
-afterEach(() => act(async () => { root.unmount(); }));
+afterEach(async () => {
+  await act(async () => { root.unmount(); });
+  jest.useRealTimers();
+});
 
-async function openMedier(news: News) {
-  mockFetch.mockResolvedValueOnce(answer(news));
+const words = (e: TestInstance): string => (
+  e.children.map((child) => (typeof child === 'string' ? child : words(child))).join('')
+);
+async function openMedier(news?: News) {
+  if (news) mockFetch.mockResolvedValueOnce(answer(news));
   root = createRoot();
-  await act(async () => { root.render(<MediaScreen />); });
-  return { shows: (title: string) => root.container.queryAll((e) => e.children.includes(title)).length > 0 };
+  await act(async () => { root.render(<NewsProvider><MediaScreen /></NewsProvider>); });
+  return {
+    text: () => words(root.container),
+    shows: (title: string) => words(root.container).includes(title),
+    tap: (name: string) => act(async () => {
+      const button = root.container.queryAll((e) => /button|radio$/.test(e.props.accessibilityRole) && words(e).startsWith(name));
+      button[0].props.onClick({ stopPropagation() {} });
+    }),
+  };
 }
-const openAgainAfter = (time: number) => act(async () => { now += time; mockOpen(); });
+const openAgainAfter = (time: number) => act(async () => {
+  jest.setSystemTime(Date.now() + time);
+  mockOpen();
+});
+
+const FOUR: News = [
+  { title: 'Snø i Hamar', level: 'A2', published_at: new Date(2026, 11, 31, 9, 14).toISOString() },
+  { title: 'Toget er fullt', level: 'A2', published_at: new Date(2026, 11, 31, 7, 40).toISOString() },
+  { title: 'Åpent på søndag', level: 'B1', published_at: new Date(2026, 11, 30, 23, 59).toISOString() },
+  { title: 'Isen smelter', level: 'B2', published_at: new Date(2026, 11, 28, 12, 0).toISOString() },
+];
+
+// Given articles from today, yesterday and before that
+// When Medier opens
+// Then the newest is the big one, and the others stand below with their level and date
+test('the newest article is the big one, and all have a date', async () => {
+  const medier = await openMedier(FOUR);
+
+  expect(medier.text()).toContain('NyheterSnø i HamarA2 · i dag 09.14Diskuter med RoDLes hos NRK');
+  expect(medier.text()).toContain('Toget er fulltA207.40Åpent på søndagB1i gårIsen smelterB228. des.');
+});
+
+// Given an article without a date, and one without a level
+// When Medier opens
+// Then it only shows what it knows
+test('a missing date or level is left out', async () => {
+  const medier = await openMedier([
+    { title: 'Uten nivå', level: null, published_at: FOUR[0].published_at }, { title: 'Uten dato', level: 'A2' },
+  ]);
+
+  expect(medier.text()).toContain('Uten nivåi dag 09.14Diskuter');
+  expect(medier.text()).toMatch(/Uten datoA2$/);
+});
+
+// Given an article from last New Year's Eve
+// When it's New Year's Day
+// Then it says yesterday, and the days before that have a date
+test('the date of an article around New Year', () => {
+  const { dates } = useTexts();
+  const when = (...date: [number, number, number]) => publishedText(new Date(...date), dates, new Date(2027, 0, 1, 8, 0));
+
+  expect(when(2026, 11, 31)).toBe('i går');
+  expect(when(2026, 11, 30)).toBe('30. des.');
+});
+
+// Given a list of articles
+// When you tap one of them
+// Then it becomes the big one, and both buttons are about that article
+test('tapping an article makes it the big one', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  const medier = await openMedier(FOUR);
+
+  await medier.tap('Isen smelter');
+  expect(medier.text()).toContain('NyheterIsen smelterB2 · 28. des.');
+
+  await medier.tap('Les hos NRK');
+  expect(openURL).toHaveBeenCalledWith('https://nrk.no/Isen smelter');
+  await medier.tap('Diskuter med RoD');
+  expect(mockStartNewChat).toHaveBeenCalledWith({ title: 'Isen smelter', summary: 'Kort fortalt.' });
+  expect(mockNavigate).toHaveBeenCalledWith('/chat');
+});
+
+// Given articles at A2, B1 and B2
+// When you choose a level
+// Then only those are left, and it says so when there are no more, or none at all
+test('choosing a level', async () => {
+  const medier = await openMedier(FOUR);
+
+  await medier.tap('A2');
+  expect(medier.shows('Toget er fullt')).toBe(true);
+  expect(medier.shows('Isen smelter')).toBe(false);
+
+  await medier.tap('B1');
+  expect(medier.text()).toContain('NyheterÅpent på søndag');
+  expect(medier.shows('Ikke mer på B1 akkurat nå.')).toBe(true);
+
+  await medier.tap('C1');
+  expect(medier.shows('Ingenting på C1 ennå. Her er noe annet.')).toBe(true);
+  expect(medier.shows('Snø i Hamar')).toBe(true);
+});
+
+// Given there is no connection the first time
+// When you try again
+// Then the news comes
+test('trying again when the news could not be loaded', async () => {
+  mockFetch.mockRejectedValueOnce(new Error('No internet'));
+  const medier = await openMedier();
+  expect(medier.shows('Fikk ikke hentet nyhetene')).toBe(true);
+
+  mockFetch.mockResolvedValueOnce(answer(FOUR));
+  await medier.tap('Prøv igjen');
+
+  expect(medier.shows('Snø i Hamar')).toBe(true);
+});
 
 // Given Medier has shown some news
 // When you open it again later
