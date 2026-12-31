@@ -51,9 +51,14 @@ def init_db():
         role TEXT,
         content TEXT,
         created_at TEXT,
+        translation TEXT,
         FOREIGN KEY(conversation_id) REFERENCES conversations(id)
     )
     """)
+    # Databases made before v0.10 don't have the translation yet
+    columns = [row["name"] for row in cursor.execute("PRAGMA table_info(messages)")]
+    if "translation" not in columns:
+        cursor.execute("ALTER TABLE messages ADD COLUMN translation TEXT")
 
     # 4. Feedback
     cursor.execute("""
@@ -268,13 +273,13 @@ def get_user_conversations(user_id: str) -> List[Dict]:
 
 
 # MESSAGE & FEEDBACK FUNCTIONS
-def add_message(conversation_id: int, role: str, content: str) -> int:
+def add_message(conversation_id: int, role: str, content: str, translation: Optional[str] = None) -> int:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO messages (conversation_id, role, content, created_at)
-        VALUES (?, ?, ?, ?)
-    """, (conversation_id, role, content, datetime.now().isoformat()))
+        INSERT INTO messages (conversation_id, role, content, translation, created_at)
+        VALUES (?, ?, ?, ?, ?)
+    """, (conversation_id, role, content, translation, datetime.now().isoformat()))
     msg_id = cursor.lastrowid
     conn.commit()
     conn.close()
@@ -295,16 +300,21 @@ def take_back_message(message_id: int):
     conn.commit()
     conn.close()
 
-def get_chat_history(conversation_id: int) -> List[Dict]:
+def get_messages(conversation_id: int) -> List[Dict]:
+    """The messages as the user sees them, with RoD's translations."""
     conn = get_connection()
     cursor = conn.cursor()
     rows = cursor.execute("""
-        SELECT role, content FROM messages 
+        SELECT role, content, translation FROM messages
         WHERE conversation_id = ? 
         ORDER BY id ASC
     """, (conversation_id,)).fetchall()
     conn.close()
-    return [{"role": row["role"], "content": row["content"]} for row in rows]
+    return [dict(row) for row in rows]
+
+def get_chat_history(conversation_id: int) -> List[Dict]:
+    """The messages as RoD sees them, without the translations."""
+    return [{"role": message["role"], "content": message["content"]} for message in get_messages(conversation_id)]
 
 def add_feedback(message_id: int, user_text: str, correction: str, explanation: str):
     conn = get_connection()

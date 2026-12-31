@@ -41,8 +41,25 @@ class FakeAI:
         self.requests.append(messages)
         if self.is_down:
             raise ConnectionError("The fake AI is down")
-        message = SimpleNamespace(content=self.answer)
+        message = SimpleNamespace(content=self._content(options))
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    def _content(self, options):
+        return self.answer
+
+
+class FakeRoD(FakeAI):
+    """Sends a translation along with the answer at A1, like the real one."""
+
+    translation = "Hi! How are you?"
+    broken_answer = None # Sent exactly as it is, instead of the answer
+
+    def _content(self, options):
+        if self.broken_answer is not None:
+            return self.broken_answer
+        if "response_format" not in options:
+            return self.answer
+        return json.dumps({"reply": self.answer, "translation": self.translation})
 
 
 class FakeSpeechToText:
@@ -110,24 +127,22 @@ class App:
         assert response.status_code == 200, response.text
         return response.json()
 
-    def chat(self, message, conversation_id=None, new_chat=False, article=None, user="kari"):
-        return self._ok(self.client.post("/chat", json={
-            "user_id": user,
-            "message": message,
-            "conversation_id": conversation_id,
-            "force_new": new_chat,
-            "context_data": article,
-        }))
-
-    def talk(self, message, conversation_id=None, new_chat=False, user="kari"):
-        """Like chat, but on the talking screen. Returns the whole response, because it may be an error."""
+    def send(self, message, conversation_id=None, new_chat=False, article=None, user="kari", talking=False):
+        """Returns the whole response, because it may be an error."""
         return self.client.post("/chat", json={
             "user_id": user,
             "message": message,
             "conversation_id": conversation_id,
             "force_new": new_chat,
-            "talking": True,
+            "context_data": article,
+            "talking": talking,
         })
+
+    def chat(self, message, **options):
+        return self._ok(self.send(message, **options))
+
+    def talk(self, message, **options):
+        return self._ok(self.send(message, talking=True, **options))
 
     def read_aloud(self, text):
         return self.client.post("/synthesize", json={"text": text})
@@ -157,7 +172,7 @@ class App:
 @pytest.fixture(autouse=True)
 def rod(monkeypatch):
     """The AI that writes RoD's replies."""
-    fake = FakeAI("Hei! Hvordan går det?")
+    fake = FakeRoD("Hei! Hvordan går det?")
     monkeypatch.setattr(textgen_service, "client", fake)
     return fake
 

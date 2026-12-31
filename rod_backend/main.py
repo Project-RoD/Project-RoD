@@ -8,7 +8,7 @@ import uuid
 
 # Import our modules
 import src.services.db_service as db
-from src.services.textgen_service import get_rod_response, get_spoken_response
+from src.services.textgen_service import get_rod_response
 from src.services.stt_service import speech_to_text, UnusableRecording
 from src.services.tts_service import text_to_speech
 from src.services.grammar_check_service import analyze_grammar
@@ -27,7 +27,7 @@ class UserMessage(BaseModel):
     conversation_id: Optional[int] = None
     context_data: Optional[dict] = None
     force_new: bool = False
-    talking: bool = False # Short answers, and a separate translation at A1
+    talking: bool = False # Gives short answers
 
 class SynthesisRequest(BaseModel):
     text: str
@@ -35,9 +35,6 @@ class SynthesisRequest(BaseModel):
 class TitleUpdate(BaseModel):
     user_id: str
     title: str
-
-# Shown when the AI fails. It isn't something RoD said, so it is never saved.
-NO_REPLY_MESSAGE = "Beklager, jeg har problemer med å koble til akkurat nå. Prøv igjen litt senere."
 
 
 # LIFECYCLE
@@ -167,26 +164,16 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
     # 5. Generate Response
     user_level = db.get_user_level(user_id)
     print(f"Generating response for level: {user_level}")
-    translation = None
-    if request.talking:
-        spoken = await get_spoken_response(history_dicts, level=user_level)
-        if not spoken:
-            db.take_back_message(msg_id)
-            raise HTTPException(status_code=502, detail="RoD can't answer right now")
-        response_text, translation = spoken["text"], spoken["translation"]
-    else:
-        response_text = await get_rod_response(history_dicts, level=user_level)
+    reply = await get_rod_response(history_dicts, level=user_level, talking=request.talking)
 
     # Without a reply, the grammar check has no clue to what the user meant, so skip it
-    if not response_text:
-        return {
-            "role": "assistant",
-            "content": NO_REPLY_MESSAGE,
-            "conversation_id": conversation_id
-        }
+    if not reply:
+        db.take_back_message(msg_id)
+        raise HTTPException(status_code=502, detail="RoD can't answer right now")
+    response_text, translation = reply["text"], reply["translation"]
 
     # 6. Save AI Response
-    db.add_message(conversation_id, "assistant", response_text)
+    db.add_message(conversation_id, "assistant", response_text, translation)
 
     # 7. Trigger Background Check
     context_history = history_dicts[:-1] 
@@ -241,8 +228,7 @@ async def handle_synthesis(request: SynthesisRequest, req: Request):
 async def get_conversation_messages(conversation_id: int, user_id: str):
     """Loads the actual messages for a specific thread."""
     require_owner(user_id, conversation_id)
-    history = db.get_chat_history(conversation_id)
-    return {"messages": history}
+    return {"messages": db.get_messages(conversation_id)}
 
 @app.patch("/conversations/{conversation_id}")
 async def update_title(conversation_id: int, update: TitleUpdate):

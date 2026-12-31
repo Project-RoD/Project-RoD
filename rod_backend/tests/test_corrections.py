@@ -72,15 +72,3 @@ def test_corrections_stay_in_their_own_conversation(app, checker):
 
     assert len(app.corrections(first)) == 1
     assert app.corrections(second) == []
-
-
-# Given OpenAI doesn't answer
-# When the user sends a message
-# Then no correction is made from the error message
-def test_no_correction_is_made_from_the_error_message(app, rod, checker):
-    rod.is_down = True
-    checker.answer = MISTAKE
-
-    error_message = app.chat("Jeg gå til butikken")["content"]
-
-    assert error_message not in str(checker.requests)
