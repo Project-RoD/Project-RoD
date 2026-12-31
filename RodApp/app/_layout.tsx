@@ -86,6 +86,10 @@ export default function RootLayout() {
           options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
         />
         <Stack.Screen
+          name="ordle"
+          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
+        />
+        <Stack.Screen
           name="corrections"
           options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
         />
