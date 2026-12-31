@@ -88,7 +88,7 @@ export default function TabLayout() {
         <Tabs.Screen name="index" options={{ title: '', ...centeredHeader, ...streakAndProfile }} />
         <Tabs.Screen name="map" options={{ headerShown: false }} />
         <Tabs.Screen name="media" options={{ headerShown: false }} />
-        <Tabs.Screen name="games" options={{ title: 'Game Hub', ...centeredHeader, ...streakAndProfile }} />
+        <Tabs.Screen name="games" options={{ headerShown: false }} />
         <Tabs.Screen name="you" options={{ headerShown: false }} />
       </Tabs>
     </NewsProvider>

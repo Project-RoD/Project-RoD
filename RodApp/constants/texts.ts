@@ -1,5 +1,8 @@
 // Every text in the new screens lives here, so the app can be shown in more than one language.
 
+const attempts = (count: number) => `${['ingen', 'ett', 'to', 'tre', 'fire', 'fem', 'seks'][count]} forsøk`;
+const firstLetterBig = (text: string) => text[0].toUpperCase() + text.slice(1);
+
 const norwegian = {
   back: 'Tilbake',
   menu: {
@@ -106,6 +109,21 @@ const norwegian = {
       title: 'Fikk ikke hentet nyhetene',
       text: 'Sjekk at du har nett, og prøv igjen.',
     },
+  },
+  ordle: {
+    title: 'Ordle',
+    help: 'Fylt rute: riktig plass. Hvit ramme: feil plass.',
+    unknown: 'Det ordet kjenner jeg ikke. Prøv et annet.',
+    solved: (word: string, tries: number) => `${firstLetterBig(word)}! Du klarte det på ${attempts(tries)}.`,
+    lost: (word: string) => `Ordet var «${word}». Nytt ord i morgen.`,
+    try: 'Prøv',
+    // Read aloud by screen readers
+    tryWord: 'Prøv ordet',
+    deleteLetter: 'Slett bokstav',
+    attempt: (number: number) => `Forsøk ${number}`,
+    correct: 'riktig plass',
+    present: 'feil plass',
+    absent: 'ikke i ordet',
   },
   dates: {
     today: 'i dag',

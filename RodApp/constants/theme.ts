@@ -21,6 +21,13 @@ export const colors = {
   buttonSecondText: '#F1F2F4',
   menu: '#08090C',
   switchOff: '#2B2F37',
+  // Ordle
+  tileAbsent: '#15171C',
+  tileBorder: '#262930',
+  tileTyped: '#5A5F6A',
+  keyAbsent: '#0B0C0F',
+  keyAbsentText: '#7E838E',
+  keyWide: '#2B2F37',
   line: 'rgba(255, 255, 255, 0.1)',
   star: '#FFFFFF',
   starLocked: '#A3A8B3',
@@ -80,6 +87,8 @@ export const type = {
   label: style(400, 15, 20),
   labelStrong: style(600, 15, 20),
   menu: style(500, 14, 18),
+  key: style(500, 17, 22),
+  keyWide: style(500, 16, 20),
 };
 
 /** The words in Snakk. The longer the message, the smaller the text. */

@@ -78,6 +78,12 @@ export async function getNews(): Promise<Article[]> {
   }));
 }
 
+/** Counts today as a day with practice. Talking and writing with RoD already do. */
+export async function savePractice() {
+  const { id } = await getOrCreateUserId();
+  await read(await post(ENDPOINTS.USER_ACTIVITY, { user_id: id, level: 'game' }));
+}
+
 /** What the user said, or null if there were no words in the recording. */
 export async function getWords(recording: string): Promise<string | null> {
   const body = new FormData();
