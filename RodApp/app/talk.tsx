@@ -13,7 +13,7 @@ import { Fading, TalkButtons } from '../components/TalkButtons';
 import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
-import { leaveConversation, switchToWriting } from '../utils/conversation_routes';
+import { goBack, switchToWriting } from '../utils/conversation_routes';
 import { useCorrections } from '../utils/use_corrections';
 import { useScreenOn } from '../utils/use_screen_on';
 import { useScrolling } from '../utils/use_scrolling';
@@ -36,7 +36,7 @@ export default function TalkScreen() {
     return (
       <View style={styles.screen}>
         <Sky clearBottom={320} />
-        <TopBar onBack={leaveConversation} />
+        <TopBar onBack={goBack} />
         <CalmMessage {...texts.failed}><Button text={texts.tryAgain} onPress={talk.load} /></CalmMessage>
       </View>
     );
@@ -45,7 +45,7 @@ export default function TalkScreen() {
     return (
       <View style={styles.screen}>
         <Sky clearBottom={320} />
-        <TopBar onBack={leaveConversation} />
+        <TopBar onBack={goBack} />
         <CalmMessage title={texts.noMic.title} text={texts.noMic.text}>
           <Button text={texts.noMic.open} onPress={() => Linking.openSettings()} />
           <TextButton text={texts.write} onPress={switchToWriting} />
@@ -194,7 +194,7 @@ function Conversation({ talk, level, onTouch }: ConversationProps) {
           level={level}
           onMic={speak}
           onWrite={switchToWriting}
-          onLeave={leaveConversation}
+          onLeave={goBack}
           onCancel={talk.cancel}
         />
       </View>

@@ -15,7 +15,8 @@ jest.mock('react-native-reanimated', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('../components/Sky', () => ({ Sky: () => null, Floating: 'View' }));
-jest.mock('../components/OldCorrections', () => ({ OldCorrections: () => null }));
+let mockHasNew = false;
+jest.mock('../utils/seen_corrections', () => ({ useHasNew: () => mockHasNew }));
 
 const mockVoice = { isOn: false, toggle: jest.fn(), read: jest.fn(), stop: jest.fn() };
 jest.mock('../utils/use_voice', () => ({ useVoice: () => mockVoice }));
@@ -30,6 +31,7 @@ beforeEach(() => {
   mockRouter.hasHistory = true;
   mockVoice.isOn = false;
   mockCorrections = {};
+  mockHasNew = false;
   mockWriting = {
     phase: 'ready', chat: null, draft: '', waiting: false, canSend: true,
     messages: [{ key: 'a', you: false, text: 'Kjøpte du noe?', translation: 'Did you buy anything?' }, yours],
@@ -149,4 +151,17 @@ test('tap a message with a mistake to see the right version', async () => {
   await tap(named(screen, `Riktig: ${right}`)[0]);
   expect(named(screen, `Du, med en rettelse: ${wrong}`)).toHaveLength(1);
   expect(reasonIsHidden()).toBe(true);
+});
+
+// Given a chat with a new correction
+// When the user looks at the lightbulb, and taps it
+// Then it says that there is a new one, and opens the list for this chat
+test('the lightbulb opens the corrections of this chat', async () => {
+  expect(named(await show(), 'Rettelser')).toHaveLength(1);
+
+  mockHasNew = true;
+  mockWriting = { ...mockWriting, chat: { key: 'k', conversationId: 7, article: null, lastUsed: 0 } };
+  await tap(named(await show(), 'Rettelser, du har en ny')[0]);
+
+  expect(mockRouter.push).toHaveBeenCalledWith('/corrections?chat=7');
 });

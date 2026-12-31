@@ -122,3 +122,16 @@ def test_small_spelling_mistakes_are_corrections(app, checker, written, correcti
     conversation = app.chat(written)["conversation_id"]
 
     assert len(app.corrections(conversation)) == 1
+
+
+# Given corrections in two chats, and someone else who also uses RoD
+# When the user opens all corrections
+# Then they see their own from both chats, with the newest first, and nobody else's
+def test_all_corrections_newest_first(app, checker):
+    checker.answer = MISTAKE
+    app.chat("Jeg gå til butikken")
+    app.chat("Han gå til butikken", new_chat=True)
+    app.chat("Vi gå til butikken", user="ola")
+
+    assert [one["user_text"] for one in app.all_corrections()] == ["Han gå til butikken", "Jeg gå til butikken"]
+    assert [one["user_text"] for one in app.all_corrections(user="ola")] == ["Vi gå til butikken"]

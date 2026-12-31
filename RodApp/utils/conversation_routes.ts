@@ -6,7 +6,13 @@ import { router } from 'expo-router';
 export const switchToTalking = () => router.replace('/talk');
 export const switchToWriting = () => router.replace('/chat');
 
-export function leaveConversation() {
+export function goBack() {
   if (router.canGoBack()) router.back();
   else router.replace('/');
+}
+
+/** From a screen on top of the conversation, such as Rettelser. Snakk takes the place of what is under it. */
+export function talkInstead() {
+  if (router.canGoBack()) router.back();
+  router.replace('/talk');
 }

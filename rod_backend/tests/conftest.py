@@ -153,6 +153,9 @@ class App:
     def corrections(self, conversation_id, user="kari"):
         return self._ok(self.client.get(f"/feedback/{conversation_id}", params={"user_id": user}))["feedback"]
 
+    def all_corrections(self, user="kari"):
+        return self._ok(self.client.get("/feedback", params={"user_id": user}))["feedback"]
+
     def rename(self, conversation_id, title, user="kari"):
         self._ok(self.client.patch(f"/conversations/{conversation_id}", json={"user_id": user, "title": title}))
 

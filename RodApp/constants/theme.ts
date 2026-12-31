@@ -66,6 +66,8 @@ export const type = {
   button: style(600, 17, 25),
   smallTitle: style(600, 16, 24),
   textButton: style(500, 16, 24),
+  rightVersion: style(500, 23, 30, -0.02),
+  said: style(400, 17, 24),
   hint: style(400, 16, 24),
   description: style(400, 16, 23),
   reason: style(400, 15, 21),

@@ -82,6 +82,10 @@ export default function RootLayout() {
           options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
         />
         <Stack.Screen
+          name="corrections"
+          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
+        />
+        <Stack.Screen
           name="level_select"
           options={{
             title: 'Select Level',

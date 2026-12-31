@@ -56,8 +56,21 @@ const norwegian = {
     send: 'Send',
     talk: 'Snakk med RoD',
     rodWrites: 'RoD skriver',
+    newCorrection: 'Rettelser, du har en ny',
     saidWithMistake: 'Du, med en rettelse:',
     rightVersion: 'Riktig:',
+  },
+  corrections: {
+    title: 'Rettelser',
+    loading: 'Henter rettelsene',
+    empty: {
+      title: 'Ingen rettelser ennå',
+      text: 'RoD samler dem her mens dere snakker. Du ser på dem når du vil.',
+    },
+    failed: {
+      title: 'Fikk ikke hentet rettelsene',
+      text: 'Sjekk at du har nett, og prøv igjen.',
+    },
   },
 };
 

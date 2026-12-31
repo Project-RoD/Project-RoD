@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import Animated from 'react-native-reanimated';
@@ -8,13 +8,13 @@ import { Button, ChangingIconButton, IconButton } from '../components/Button';
 import { CalmMessage } from '../components/CalmMessage';
 import { Icon } from '../components/Icon';
 import { Loading } from '../components/Loading';
-import { OldCorrections } from '../components/OldCorrections';
 import { Sky } from '../components/Sky';
 import { TopBar } from '../components/TopBar';
 import { useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
-import { leaveConversation, switchToTalking } from '../utils/conversation_routes';
+import { goBack, switchToTalking } from '../utils/conversation_routes';
 import { useCorrections } from '../utils/use_corrections';
+import { useHasNew } from '../utils/seen_corrections';
 import { useVoice } from '../utils/use_voice';
 import { useWriting, WrittenMessage } from '../utils/use_writing';
 
@@ -29,10 +29,11 @@ export default function WriteScreen() {
     articleQuestion: write.articleQuestion,
     onAnswer: voice.read,
   });
-  const [correctionsAreOpen, setCorrectionsAreOpen] = useState(false);
   const { phase, messages, waiting } = writing;
+  const conversationId = writing.chat?.conversationId ?? null;
   const newest = messages.findLast(({ you, id }) => you && id !== undefined)?.id;
-  const corrections = useCorrections(writing.chat?.conversationId ?? null, newest);
+  const corrections = useCorrections(conversationId, newest);
+  const hasNew = useHasNew(corrections);
 
   const send = () => {
     voice.stop();
@@ -46,9 +47,19 @@ export default function WriteScreen() {
   return (
     <View style={styles.screen}>
       <Sky brightness={0.4} />
-      <TopBar onBack={leaveConversation} title={<VoiceSwitch isOn={voice.isOn} onPress={voice.toggle} />}>
+      <TopBar onBack={goBack} title={<VoiceSwitch isOn={voice.isOn} onPress={voice.toggle} />}>
         <IconButton icon="list" label={write.chats} onPress={() => router.push('/history')} />
-        <IconButton icon="lightbulb" label={write.corrections} onPress={() => setCorrectionsAreOpen(true)} />
+        <IconButton
+          icon="lightbulb"
+          label={hasNew ? write.newCorrection : write.corrections}
+          onPress={() => router.push(conversationId === null ? '/corrections?chat=new' : `/corrections?chat=${conversationId}`)}
+        >
+          <Changing
+            isChanged={hasNew}
+            before={<Icon name="lightbulb" />}
+            after={<Icon name="lightbulb" color={colors.correction} />}
+          />
+        </IconButton>
       </TopBar>
 
       {phase === 'loading' && <Loading label={talk.loading} />}
@@ -78,13 +89,6 @@ export default function WriteScreen() {
           <WriteField text={writing.draft} onChange={writing.write} canSend={writing.canSend} onSend={send} />
         </KeyboardAvoidingView>
       )}
-
-      {correctionsAreOpen && (
-        <OldCorrections
-          conversationId={writing.chat?.conversationId ?? null}
-          onClose={() => setCorrectionsAreOpen(false)}
-        />
-      )}
     </View>
   );
 }
@@ -92,9 +96,6 @@ export default function WriteScreen() {
 /** "RoD" at the top. Tap it to turn his voice on or off. */
 function VoiceSwitch({ isOn, onPress }: { isOn: boolean; onPress: () => void }) {
   const texts = useTexts();
-  const fade = (shown: boolean) => ({
-    opacity: shown ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: '0.3s' as const,
-  });
   return (
     <Pressable
       accessibilityRole="switch"
@@ -104,13 +105,25 @@ function VoiceSwitch({ isOn, onPress }: { isOn: boolean; onPress: () => void }) 
       style={({ pressed }) => [styles.voice, pressed && styles.pressed]}
     >
       <Text style={[type.button, styles.voiceText]}>{texts.talk.title}</Text>
-      <View>
-        <Animated.View style={fade(!isOn)}><Icon name="speakerOff" size={22} color={colors.textQuiet} /></Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, fade(isOn)]}>
-          <Icon name="speakerOn" size={22} color={colors.text} />
-        </Animated.View>
-      </View>
+      <Changing
+        isChanged={isOn}
+        before={<Icon name="speakerOff" size={22} color={colors.textQuiet} />}
+        after={<Icon name="speakerOn" size={22} color={colors.text} />}
+      />
     </Pressable>
+  );
+}
+
+/** Fades from one icon to another in the same place. */
+function Changing({ isChanged, before, after }: { isChanged: boolean; before: ReactNode; after: ReactNode }) {
+  const fade = (shown: boolean) => ({
+    opacity: shown ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: '0.3s' as const,
+  });
+  return (
+    <View>
+      <Animated.View style={fade(!isChanged)}>{before}</Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, fade(isChanged)]}>{after}</Animated.View>
+    </View>
   );
 }
 
