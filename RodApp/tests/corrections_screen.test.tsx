@@ -106,21 +106,22 @@ test('trying again after a lost connection', async () => {
   expect(words(screen)).toContain('Jeg skal til butikken.');
 });
 
+/** If the lightbulb is on in a chat with these corrections */
+async function isOn(...messages: SavedCorrection[]) {
+  const seen: boolean[] = [];
+  const look = (now: boolean) => { seen.push(now); };
+  function Lightbulb() {
+    look(useHasNew(Object.fromEntries(messages.map((one) => [one.messageId, compare(one)]))));
+    return null;
+  }
+  await show(<Lightbulb />);
+  return seen.at(-1);
+}
+
 // Given a new correction
 // When the user looks at the list, and later gets another one
 // Then the lightbulb is on, goes off, and comes on again
 test('the lightbulb is on until you have looked at the list', async () => {
-  const seen: boolean[] = [];
-  const look = (now: boolean) => { seen.push(now); };
-  function Lightbulb({ messages }: { messages: SavedCorrection[] }) {
-    look(useHasNew(Object.fromEntries(messages.map((one) => [one.messageId, compare(one)]))));
-    return null;
-  }
-  const isOn = async (...messages: SavedCorrection[]) => {
-    await show(<Lightbulb messages={messages} />);
-    return seen.at(-1);
-  };
-
   expect(await isOn(til(203))).toBe(true);
   expect(await isOn(til(203), { ...onlyCapitals, messageId: 300 })).toBe(true);
 
@@ -129,4 +130,34 @@ test('the lightbulb is on until you have looked at the list', async () => {
   expect(await isOn(til(203))).toBe(false);
   expect(await isOn(til(203), { ...onlyCapitals, messageId: 300 })).toBe(false);
   expect(await isOn(til(203), til(205))).toBe(true);
+});
+
+// Given a correction in one chat, and a newer one in another chat
+// When the user opens the list from the chat with the newer one
+// Then the lightbulb is still on in the first chat. The list for all chats turns it off
+test('looking at one chat does not hide what is new in another', async () => {
+  const [inA, inB] = [til(400), til(500)];
+  mockAsk.mockResolvedValue([inB]);
+  await show();
+  expect(await isOn(inB)).toBe(false);
+  expect(await isOn(inA)).toBe(true);
+
+  mockChat = undefined;
+  mockAsk.mockResolvedValue([inB, inA]);
+  await show();
+  expect(await isOn(inA)).toBe(false);
+});
+
+// Given the list is still loading
+// When the user leaves before anything is shown
+// Then the correction is still new
+test('a correction you never got to see is still new', async () => {
+  let arrive = (_: SavedCorrection[]) => {};
+  mockAsk.mockReturnValue(new Promise((resolve) => { arrive = resolve; }));
+  const root = createRoot();
+  await act(async () => { root.render(<CorrectionsScreen />); });
+  await act(async () => { root.unmount(); });
+  await act(async () => { arrive([til(600)]); });
+
+  expect(await isOn(til(600))).toBe(true);
 });
