@@ -9,7 +9,7 @@ import { Texts, useTexts } from '../constants/texts';
 import { colors, type } from '../constants/theme';
 import { isWord } from '../constants/word_list';
 import { goBack } from '../utils/conversation_routes';
-import { checkGuess, isFinished, isSolved, LetterResult, LETTERS, lettersTried, TRIES } from '../utils/ordle';
+import { checkGuess, Game, isFinished, isSolved, LetterResult, LETTERS, lettersTried, TRIES } from '../utils/ordle';
 import { useOrdle } from '../utils/use_ordle';
 
 /** Ordle: one word a day. */
@@ -39,8 +39,7 @@ export default function OrdleScreen() {
     AccessibilityInfo.announceForAccessibility(readGuess(typed, checkGuess(typed, game.word), texts));
   };
 
-  const message = !game ? '' : isUnknown ? texts.unknown : !isOver ? texts.help
-    : (isSolved(game) ? texts.solved : texts.lost)(game.word.toLowerCase(), game.guesses.length);
+  const message = isUnknown ? texts.unknown : !game ? '' : getMessage(game, texts);
   // Smaller tiles on small phones, so the keyboard always has room
   const tile = Math.min(
     54, (space.height - GRID_TOP - SMALLEST_MESSAGE - (TRIES - 1) * GAP) / TRIES,
@@ -87,6 +86,12 @@ export default function OrdleScreen() {
       </View>
     </View>
   );
+}
+
+function getMessage(game: Game, texts: Texts['ordle']) {
+  if (!isFinished(game)) return texts.help;
+  if (!isSolved(game)) return `${texts.lost(game.word.toLowerCase())} ${texts.tomorrow}.`;
+  return `${game.word[0]}${game.word.slice(1).toLowerCase()}! ${texts.solved(game.guesses.length)}`;
 }
 
 // The colours are not the only sign: "S, ikke i ordet. K, feil plass."

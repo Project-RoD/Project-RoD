@@ -31,6 +31,7 @@ export const colors = {
   line: 'rgba(255, 255, 255, 0.1)',
   star: '#FFFFFF',
   starLocked: '#A3A8B3',
+  starLine: 'rgba(230, 234, 245, 0.6)',
   picture: '8, 9, 12', // Red, green and blue. Pictures fade into this
   mapRing: 'rgba(230, 234, 245, 0.06)',
   correction: '#F0BE90', // Only for corrections and mistakes
@@ -66,6 +67,7 @@ export const type = {
   headline: style(500, 40, 45, -0.035),
   screenTitle: style(500, 38, 43, -0.03),
   newsHeadline: style(500, 30, 35, -0.03),
+  gameTitle: style(500, 32, 37, -0.03),
   sectionTitle: style(500, 24, 30, -0.02),
   tabTitle: style(500, 24, 32, -0.02),
   row: style(500, 18, 23),
@@ -84,6 +86,8 @@ export const type = {
   description: style(400, 16, 23),
   published: style(400, 16, 20),
   reason: style(400, 15, 21),
+  gameAbout: style(400, 17, 24),
+  gameStatus: style(400, 15, 22),
   label: style(400, 15, 20),
   labelStrong: style(600, 15, 20),
   menu: style(500, 14, 18),
