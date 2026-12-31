@@ -24,7 +24,7 @@ jest.mock('../utils/talk_api', () => ({
 }));
 
 const NOW = new Date(2026, 11, 31, 20, 0);
-const chat = (id: number, title: string, lastUsed: Date): SavedChat => ({ id, title, lastMessage: `Slutt på ${title}`, lastUsed });
+const chat = (id: number, title: string | null, lastUsed: Date): SavedChat => ({ id, title, lastMessage: `Slutt på ${title}`, lastUsed });
 const CHATS = [
   chat(3, 'Brunost', new Date(2026, 11, 31, 18, 40)),
   chat(2, 'Sykkel', new Date(2026, 11, 28, 9, 5)),
@@ -174,4 +174,21 @@ test('no chats yet, and no connection', async () => {
   expect(words(failed)).toContain('Fikk ikke hentet samtalene');
   await tap(button(failed, 'Prøv igjen'));
   expect(words(failed)).toContain('Brunost');
+});
+
+// Given a new chat that has no title yet
+// When you see it in the list, and start to give it a name
+// Then it's called "Ny samtale", but you don't have to delete that first
+test('a chat without a title is a new chat', async () => {
+  mockApi.getChats.mockResolvedValue([chat(4, null, NOW)]);
+  const screen = await show();
+  expect(words(screen)).toContain('I dagNy samtale');
+
+  await tap(named(screen, 'Gi samtaler nytt navn'));
+  await tap(named(screen, 'Gi nytt navn: Ny samtale'));
+  expect(named(screen, 'Navn på samtalen').props.value).toBe('');
+  await tap(named(screen, 'Ferdig'));
+
+  expect(mockApi.renameChat).not.toHaveBeenCalled();
+  expect(words(screen)).toContain('Ny samtale');
 });

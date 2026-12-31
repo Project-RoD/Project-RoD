@@ -117,7 +117,7 @@ RoD has two parts: a backend that runs on your computer, and an app that runs on
 
 | When you | RoD uses |
 |---|---|
-| Send a message | OpenAI twice: for the reply and the grammar check |
+| Send a message | OpenAI twice: for the reply and the grammar check. Once more per chat, to give it a title |
 | Send a voice message | Also OpenAI to understand it, and ElevenLabs credits for the spoken reply |
 | Open the home screen or the Media Hub | OpenAI once for each new article, up to 20 at a time |
 

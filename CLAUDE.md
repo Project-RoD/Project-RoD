@@ -51,7 +51,7 @@ A known bug gets an issue and a test marked `xfail` that links to it. Fixing the
 The tests don't cover the app's screens, voice, news or the real AI services. Check those by hand.
 
 ## What costs money
-- `POST /chat`: two OpenAI calls (reply and grammar check).
+- `POST /chat`: two OpenAI calls (reply and grammar check), and one small one for the title of a new chat.
 - `GET /media/news`: one OpenAI call per new article, up to 20. Opening the app's home screen triggers it.
 - `POST /transcribe` (OpenAI) and `POST /synthesize` (ElevenLabs).
 
@@ -59,7 +59,7 @@ For free testing, use fake keys and point `OPENAI_BASE_URL` at a local fake serv
 
 ## Where things are
 - `rod_backend/main.py`: all endpoints
-- `rod_backend/src/services/`: one file per job. `textgen` = replies, `grammar_check` = feedback,
+- `rod_backend/src/services/`: one file per job. `textgen` = replies, `grammar_check` = feedback, `title` = names of chats,
   `stt`/`tts` = speech in/out, `media` = NRK news, `db` = all SQL
 - `rod_backend/rod.db`: local database, created on first start, not in git
 - `RodApp/app/`: screens, where file name = route. `talk.tsx` is where you talk, `chat.tsx` where you write

@@ -239,8 +239,30 @@ def update_conversation_title(conversation_id: int, new_title: str):
     conn.commit()
     conn.close()
 
+def needs_title(conversation_id: int) -> bool:
+    """True from RoD's second answer, until the chat has a title or a name from the user."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    row = cursor.execute("""
+        SELECT COUNT(*) AS answers FROM messages
+        JOIN conversations c ON c.id = conversation_id
+        WHERE c.id = ? AND role = 'assistant' AND COALESCE(c.title, '') = ''
+    """, (conversation_id,)).fetchone()
+    conn.close()
+    return row["answers"] >= 2
+
+def add_title(conversation_id: int, title: str):
+    """Only if there is none, because the user may have written a name in the meantime."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE conversations SET title = ? WHERE id = ? AND COALESCE(title, '') = ''", (title, conversation_id)
+    )
+    conn.commit()
+    conn.close()
+
 def get_user_conversations(user_id: str) -> List[Dict]:
-    """The user's chats with their last message. The one that was used last comes first."""
+    """The user's chats with their last message. The one that was used last comes first. New ones have no title."""
     conn = get_connection()
     cursor = conn.cursor()
     
@@ -253,31 +275,11 @@ def get_user_conversations(user_id: str) -> List[Dict]:
     """
     rows = cursor.execute(query, (user_id,)).fetchall()
     
-    results = []
-    for row in rows:
-        display_title = row["title"]
-        
-        if not display_title:
-            # Fallback: Fetch first user message
-            msg_row = cursor.execute(
-                "SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' LIMIT 1", 
-                (row["id"],)
-            ).fetchone()
-            
-            if msg_row and msg_row["content"]:
-                display_title = (msg_row["content"][:30] + '...') if len(msg_row["content"]) > 30 else msg_row["content"]
-            else:
-                display_title = "Ny Samtale"
-
-        results.append({
-            "id": row["id"],
-            "date": row["last_used"],
-            "title": display_title,
-            "last_message": row["last_message"]
-        })
-
     conn.close()
-    return results
+    return [
+        {"id": row["id"], "date": row["last_used"], "title": row["title"] or None, "last_message": row["last_message"]}
+        for row in rows
+    ]
 
 
 # MESSAGE & FEEDBACK FUNCTIONS

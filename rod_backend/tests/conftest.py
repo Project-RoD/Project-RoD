@@ -25,6 +25,7 @@ import src.services.db_service as db
 import src.services.grammar_check_service as grammar_check_service
 import src.services.stt_service as stt_service
 import src.services.textgen_service as textgen_service
+import src.services.title_service as title_service
 import src.services.tts_service as tts_service
 
 
@@ -60,6 +61,17 @@ class FakeRoD(FakeAI):
         if "response_format" not in options:
             return self.answer
         return json.dumps({"reply": self.answer, "translation": self.translation})
+
+
+class FakeNamer(FakeAI):
+    """Can let something happen while it thinks of a title."""
+
+    def meanwhile(self):
+        pass
+
+    def _content(self, options):
+        self.meanwhile()
+        return self.answer
 
 
 class FakeSpeechToText:
@@ -185,6 +197,14 @@ def checker(monkeypatch):
     """The AI that checks grammar. Finds no mistakes unless a test says so."""
     fake = FakeAI(json.dumps({"has_error": False, "correction": "", "explanation": ""}))
     monkeypatch.setattr(grammar_check_service, "client", fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def namer(monkeypatch):
+    """The AI that gives chats a title."""
+    fake = FakeNamer("Vi blir kjent")
+    monkeypatch.setattr(title_service, "client", fake)
     return fake
 
 
