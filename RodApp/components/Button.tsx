@@ -55,22 +55,25 @@ type IconButtonProps = {
   label: string;
   onPress: () => void;
   look?: keyof typeof looks;
+  disabled?: boolean;
   color?: ColorValue;
   iconSize?: number;
 };
 
 /** A button with only an icon. */
-export function IconButton({ icon, label, onPress, look = 'plain', color, iconSize }: IconButtonProps) {
+export function IconButton({ icon, label, onPress, look = 'plain', disabled = false, color, iconSize }: IconButtonProps) {
   const { size, background, ...drawn } = looks[look];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.icon,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: background },
         pressed && styles.pressed,
+        disabled && styles.disabled,
       ]}
     >
       <Icon name={icon} size={iconSize ?? drawn.iconSize} color={color ?? drawn.color} lineWidth={drawn.lineWidth} />

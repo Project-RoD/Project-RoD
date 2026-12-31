@@ -11,7 +11,9 @@ export const colors = {
   textSoft: '#B9BDC6',
   textQuiet: '#9095A0',
   bubbleRod: '#111317',
+  bubbleRodText: '#E6EAF3',
   bubbleYou: '#23262D',
+  bubbleYouText: '#FFFFFF',
   field: '#16181D',
   button: '#ECEDF0',
   buttonText: '#0A0B0D',
@@ -65,6 +67,7 @@ export const type = {
   hint: style(400, 16, 24),
   description: style(400, 16, 23),
   label: style(400, 15, 20),
+  labelStrong: style(600, 15, 20),
   menu: style(500, 14, 18),
 };
 

@@ -88,8 +88,6 @@ export default function TabLayout() {
       <Tabs.Screen name="media" options={{ headerShown: false }} />
       <Tabs.Screen name="games" options={{ title: 'Game Hub', ...centeredHeader, ...streakAndProfile }} />
       <Tabs.Screen name="you" options={{ headerShown: false }} />
-      {/* Not in the menu. chat.tsx adds the buttons in the header */}
-      <Tabs.Screen name="chat" options={{ title: 'RoD Chat', ...centeredHeader }} />
     </Tabs>
   );
 }

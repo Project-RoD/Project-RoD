@@ -19,19 +19,21 @@ beforeEach(() => {
 });
 afterEach(() => { jest.useRealTimers(); });
 
-// Given a user in Snakk
-// When they say something
-// Then the backend is told that they are talking, so RoD keeps it short
-test('RoD knows that you are talking', async () => {
+// Given a user in Snakk, and later in Skriv
+// When they send something
+// Then the backend is told if they are talking, because RoD keeps it short then
+test('RoD knows if you are talking or writing', async () => {
   reply(200, { content: 'Hei!', translation: 'Hi!', conversation_id: 7 });
 
-  expect(await getAnswer(chat, 'Hei')).toEqual({ text: 'Hei!', translation: 'Hi!', conversationId: 7 });
+  expect(await getAnswer(chat, 'Hei', true)).toEqual({ text: 'Hei!', translation: 'Hi!', conversationId: 7 });
   expect(JSON.parse(mockFetch.mock.calls[0][1]!.body as string)).toMatchObject({
     user_id: 'kari', message: 'Hei', talking: true, force_new: true,
   });
 
-  await getAnswer({ ...chat, conversationId: 7 }, 'Hei');
-  expect(JSON.parse(mockFetch.mock.calls[1][1]!.body as string)).toMatchObject({ conversation_id: 7, force_new: false });
+  await getAnswer({ ...chat, conversationId: 7 }, 'Hei', false);
+  expect(JSON.parse(mockFetch.mock.calls[1][1]!.body as string)).toMatchObject({
+    conversation_id: 7, force_new: false, talking: false,
+  });
 });
 
 // Given a recording without words, or a chat that no longer exists
@@ -48,7 +50,7 @@ test('nothing to hear and no such chat are not failures', async () => {
 // When Snakk asks for something
 // Then it fails, and an error never looks like something RoD or the user said
 test.each([
-  ['the words', () => getWords('recording.m4a')], ['the answer', () => getAnswer(chat, 'Hei')],
+  ['the words', () => getWords('recording.m4a')], ['the answer', () => getAnswer(chat, 'Hei', true)],
   ['the voice', () => getVoice('Hei')], ['the messages', () => getMessages(7)],
 ])('asking for %s fails when the backend is down', async (_what, ask) => {
   reply(502, { detail: 'Not working right now' });
@@ -64,7 +66,7 @@ test('RoD never thinks forever', async () => {
   mockFetch.mockImplementation((_url, options) => new Promise((_resolve, reject) => {
     options!.signal!.addEventListener('abort', () => reject(new Error('Gave up')));
   }));
-  const failed = expect(getAnswer(chat, 'Hei')).rejects.toThrow('Gave up');
+  const failed = expect(getAnswer(chat, 'Hei', true)).rejects.toThrow('Gave up');
 
   await jest.advanceTimersByTimeAsync(41_000);
 

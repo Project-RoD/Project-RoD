@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act } from 'react';
 import { createRoot } from 'test-renderer';
+import { keptFor } from '../utils/sending';
 import { useTalking } from '../utils/use_talking';
 import type { Answer, SavedMessage, Voice } from '../utils/talk_api';
 
 const mockPhone = { mic: 'granted' as 'granted' | 'denied' | 'undetermined', answer: 'granted', loudness: -20, recording: false };
 // stop: the sound stops to load more, at this second and for this many seconds
 const mockSound = {
-  startedAt: null as number | null, seconds: 2, hangs: false, stop: { at: 0, seconds: 0 }, played: [] as string[],
+  startedAt: null as number | null, seconds: 2, hangs: false, stop: { at: 0, seconds: 0 }, played: [] as string[], isHeard: false,
   get stopsNow() {
     const passed = (Date.now() - this.startedAt!) / 1000;
     return passed >= this.stop.at && passed < this.stop.at + this.stop.seconds;
@@ -37,6 +38,7 @@ jest.mock('expo-audio', () => ({
     play: () => {
       mockSound.played.push(uri);
       mockSound.startedAt = Date.now();
+      mockSound.isHeard = true;
     },
     // Tells when the sound is finished, as the real one does
     addListener: (_event: string, tell: (status: { didJustFinish: boolean }) => void) => {
@@ -48,7 +50,8 @@ jest.mock('expo-audio', () => ({
     },
     get currentTime() { return mockSound.currentTime; },
     get playing() { return !mockSound.hangs && !mockSound.stopsNow && this.currentTime < mockSound.seconds; },
-    remove: () => {},
+    pause: () => { mockSound.isHeard = false; },
+    remove: () => {}, // On phones, the sound goes on after this
   }),
 }));
 
@@ -57,6 +60,7 @@ jest.mock('../utils/current_chat', () => ({
   getCurrentChat: async () => mockChat,
   startNewChat: async () => ({ ...mockChat, conversationId: null }),
   chatWasUsed: async () => null,
+  isSameChat: (a: typeof mockChat, b: typeof mockChat) => a.key === b.key,
 }));
 
 const mockApi = {
@@ -190,6 +194,21 @@ test('RoD is not cut off when the sound stops to load', async () => {
   expect(talk.phase).toBe('ready');
 });
 
+// Given RoD is speaking
+// When the user leaves with the phone's own back button
+// Then RoD is quiet at once
+test('RoD stops when you leave while he speaks', async () => {
+  await open();
+  await tap();
+  await act(async () => { talk.finish(); });
+  while (talk.phase !== 'rodSpeaks') await wait(10);
+  await wait(300);
+  expect(mockSound.isHeard).toBe(true);
+
+  await act(async () => { root.unmount(); });
+  expect(mockSound.isHeard).toBe(false);
+});
+
 // Given the voice fails, or the sound never starts
 // When RoD answers
 // Then the words are still shown, and the user can go on
@@ -271,13 +290,16 @@ test('a message that was not sent can be sent again', async () => {
 
 // Given a message that wasn't sent
 // When the user says something new instead
-// Then the old one goes away, because RoD never heard it
+// Then the old one goes away, because RoD never heard it. It isn't in Skriv anymore either
 test('you can say something new instead of trying again', async () => {
+  mockChat.key = 'something new';
   mockApi.getAnswer.mockRejectedValueOnce(new Error('No connection'));
   await open();
   await tap();
   await act(async () => { talk.finish(); });
   await wait(5000);
+  const inSkriv = () => keptFor(mockChat).notSent.map((message) => message.text);
+  expect(inSkriv()).toEqual(['Jeg var ute']);
 
   mockApi.getWords.mockResolvedValue('Jeg var hjemme');
   await tap();
@@ -285,6 +307,7 @@ test('you can say something new instead of trying again', async () => {
   await wait(10_000);
 
   expect(texts()).toEqual(['Hei!', 'Jeg var hjemme', 'Så fint! Hvor?']);
+  expect(inSkriv()).toEqual([]);
 });
 
 // Given no connection when the recording is sent
@@ -327,6 +350,20 @@ test('the conversation goes on where you left it', async () => {
   await open();
 
   expect(talk.messages).toMatchObject([{ you: true, text: 'Hei' }, { you: false, text: 'Hei, Kari!' }]);
+});
+
+// Given a chat at A1, where every reply was saved with a translation
+// When the user switches from Skriv to Snakk
+// Then only RoD's newest message has its translation there
+test('only the newest message is translated in Snakk', async () => {
+  mockChat.conversationId = 7;
+  mockApi.getMessages.mockResolvedValue([
+    { role: 'assistant', content: 'Hei!', translation: 'Hi!' }, { role: 'user', content: 'Hei', translation: null },
+    { role: 'assistant', content: 'Hva skjer?', translation: 'What is up?' },
+  ]);
+  await open();
+
+  expect(talk.messages.map((message) => message.translation)).toEqual([null, null, 'What is up?']);
 });
 
 // Given a chat that can't be loaded

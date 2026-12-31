@@ -74,6 +74,10 @@ export default function RootLayout() {
           options={{ headerShown: false }} 
         />
         <Stack.Screen
+          name="chat"
+          options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
+        />
+        <Stack.Screen
           name="talk"
           options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.background } }}
         />

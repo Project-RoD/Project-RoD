@@ -3,11 +3,11 @@ import { ENDPOINTS } from '../constants/config';
 import { CurrentChat } from './current_chat';
 import { getOrCreateUserId } from './user_manager';
 
-// What Snakk asks the backend for. Everything here throws if it fails.
+// What Snakk and Skriv ask the backend for. Everything here throws if it fails.
 
 const LONGEST_WAIT = 40 * 1000; // The buttons are hidden while RoD thinks, so it must not wait forever
 
-export type SavedMessage = { role: 'user' | 'assistant'; content: string };
+export type SavedMessage = { role: 'user' | 'assistant'; content: string; translation?: string | null };
 export type Answer = { text: string; translation: string | null; conversationId: number };
 export type SpokenWord = { text: string; start: number; end: number }; // In seconds
 export type Voice = { url: string; words: SpokenWord[] };
@@ -29,7 +29,8 @@ export async function getWords(recording: string): Promise<string | null> {
   return (await read(response)).text || null;
 }
 
-export async function getAnswer(chat: CurrentChat, message: string): Promise<Answer> {
+/** RoD's answer. It's shorter when you are talking. */
+export async function getAnswer(chat: CurrentChat, message: string, talking: boolean): Promise<Answer> {
   const { id } = await getOrCreateUserId();
   const isNew = chat.conversationId === null;
   const answer = await read(await post(ENDPOINTS.CHAT, {
@@ -38,7 +39,7 @@ export async function getAnswer(chat: CurrentChat, message: string): Promise<Ans
     conversation_id: chat.conversationId,
     force_new: isNew,
     context_data: isNew ? chat.article : null,
-    talking: true,
+    talking,
   }));
   return { text: answer.content, translation: answer.translation ?? null, conversationId: answer.conversation_id };
 }

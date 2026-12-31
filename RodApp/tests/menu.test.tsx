@@ -7,7 +7,7 @@ import { Menu } from '../components/Menu';
 const mockPhone = { systemBar: 0 };
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: mockPhone.systemBar }) }));
 
-const screens = ['index', 'map', 'media', 'games', 'you', 'chat'];
+const screens = ['index', 'map', 'media', 'games', 'you'];
 
 async function showMenu(openScreen: string) {
   const routes = screens.map((name) => ({ name, key: `${name}-key` }));
@@ -25,7 +25,7 @@ const isLit = (tab: TestInstance) => tab.props.accessibilityState.selected;
 // When you tap each item
 // Then it opens its own screen
 test.each([[0, 'index'], [1, 'map'], [2, 'media'], [3, 'games'], [4, 'you']])('item %s opens %s', async (item, screen) => {
-  const { tabs, navigateToTab } = await showMenu('chat');
+  const { tabs, navigateToTab } = await showMenu(screen === 'index' ? 'you' : 'index');
   expect(tabs).toHaveLength(5);
 
   await tap(tabs[item]);
@@ -35,10 +35,9 @@ test.each([[0, 'index'], [1, 'map'], [2, 'media'], [3, 'games'], [4, 'you']])('i
 
 // Given an open screen
 // When the menu is shown
-// Then only that item is lit up, and none of them in the chat, which isn't in the menu
+// Then only that item is lit up
 test('only the open screen is lit up', async () => {
   expect((await showMenu('media')).tabs.map(isLit)).toEqual([false, false, true, false, false]);
-  expect((await showMenu('chat')).tabs.map(isLit)).toEqual([false, false, false, false, false]);
 });
 
 // Given a phone with its own buttons at the bottom
