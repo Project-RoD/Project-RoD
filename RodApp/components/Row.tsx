@@ -11,6 +11,8 @@ type RowProps = {
   value?: string;
   /** Opens something. Without it, the row can't be tapped */
   onPress?: () => void;
+  /** Only for a row that is a switch: if it's on */
+  checked?: boolean;
   /** Shows a small arrow on the right */
   arrow?: boolean;
   /** Slightly heavier text, for headlines */
@@ -25,7 +27,7 @@ type RowProps = {
 
 /** One line in a list. */
 export function Row({
-  title, value, onPress, arrow = false, strong = false, height = 56, line = 'below', children,
+  title, value, onPress, checked, arrow = false, strong = false, height = 56, line = 'below', children,
 }: RowProps) {
   const look = [styles.row, { minHeight: height + 1 }, line === 'above' ? styles.lineAbove : styles.lineBelow];
   const content = (
@@ -39,7 +41,12 @@ export function Row({
 
   if (!onPress) return <View style={look}>{content}</View>;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [look, pressed && styles.pressed]}>
+    <Pressable
+      accessibilityRole={checked === undefined ? 'button' : 'switch'}
+      accessibilityState={{ checked }}
+      onPress={onPress}
+      style={({ pressed }) => [look, pressed && styles.pressed]}
+    >
       {content}
     </Pressable>
   );
@@ -47,19 +54,13 @@ export function Row({
 
 type SwitchRowProps = { title: string; on: boolean; onChange: (on: boolean) => void };
 
-/** A row that turns something on or off. */
+/** A row that turns something on or off. You can tap anywhere on it. */
 export function SwitchRow({ title, on, onChange }: SwitchRowProps) {
   const calm = useCalm();
   const slide = { transitionDuration: calm ? 0 : 300 };
   return (
-    <Row title={title}>
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel={title}
-        accessibilityState={{ checked: on }}
-        onPress={() => onChange(!on)}
-        style={styles.switch}
-      >
+    <Row title={title} checked={on} onPress={() => onChange(!on)}>
+      <View style={styles.switch}>
         <Animated.View
           style={[styles.track, slide, {
             transitionProperty: 'backgroundColor', backgroundColor: on ? colors.button : colors.switchOff,
@@ -73,7 +74,7 @@ export function SwitchRow({ title, on, onChange }: SwitchRowProps) {
             }]}
           />
         </Animated.View>
-      </Pressable>
+      </View>
     </Row>
   );
 }
