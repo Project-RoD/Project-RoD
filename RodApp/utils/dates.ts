@@ -36,6 +36,6 @@ export function publishedText(date: Date, texts: Texts['dates'], now = new Date(
 }
 
 /** At the top of Hjem, such as "Tirsdag 29. desember". */
-export const longDate = (date: Date, { longDays, longMonths, dayInMonth }: Texts['dates']) => (
-  `${longDays[date.getDay()]} ${dayInMonth(date.getDate(), longMonths[date.getMonth()])}`
+export const longDate = (date: Date, { longDays, longMonths, dayInMonth, dayAndDate }: Texts['dates']) => (
+  dayAndDate(longDays[date.getDay()], dayInMonth(date.getDate(), longMonths[date.getMonth()]))
 );

@@ -42,7 +42,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "RoD uses the microphone so you can practise speaking Norwegian.",
+          "microphonePermission": "RoD uses the microphone so you can practice speaking Norwegian.",
           "enableBackgroundPlayback": false
         }
       ]

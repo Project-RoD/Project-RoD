@@ -1,6 +1,7 @@
 import { useShownLevel } from '../utils/shown_level';
 
-// Every text in the app lives here, in both languages. What RoD says stays in Norwegian, and so does what you say to RoD.
+// Every text in the app lives here, in both languages. The English is American.
+// What RoD says stays in Norwegian, and so does what you say to RoD.
 
 // Words that stay on the same line, so the last one isn't left alone
 const together = (words: string) => words.replaceAll(' ', '\u00A0');
@@ -178,6 +179,7 @@ const norwegian = {
   dates: {
     timeMark: '.', // Between hours and minutes
     dayInMonth: (day: number, month: string) => `${day}. ${month}`,
+    dayAndDate: (day: string, date: string) => `${day} ${date}`,
     today: 'i dag',
     yesterday: 'i går',
     days: ['søn.', 'man.', 'tirs.', 'ons.', 'tors.', 'fre.', 'lør.'], // Sunday is day 0
@@ -206,7 +208,7 @@ const english: Texts = {
   },
   home: {
     hello: 'Hei!',
-    practise: 'Shall we practise?',
+    practise: 'Shall we practice?',
     field: 'Talk or write in Norwegian',
     news: 'News',
     noNews: 'The latest from NRK',
@@ -358,8 +360,9 @@ const english: Texts = {
     text: 'Try again in a moment.',
   },
   dates: {
-    timeMark: ':',
-    dayInMonth: (day, month) => `${day} ${month}`,
+    timeMark: ':', // Not 7:40 AM, because people meet 07:40 in Norway
+    dayInMonth: (day, month) => `${month} ${day}`,
+    dayAndDate: (day, date) => `${day}, ${date}`,
     today: 'today',
     yesterday: 'yesterday',
     days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
