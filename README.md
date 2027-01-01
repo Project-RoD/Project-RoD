@@ -75,10 +75,11 @@ Most of this isn't in the app yet. It's what we're building toward.
 | v0.10 Polished | The new design, corrections inside the chat, and the app in English at A1 |
 | v0.11 B1 speaking | The first five quests, the B1 speaking check, and a short tutorial |
 | v0.12 Safe for users | Secure accounts, cost limits, and control over your own data |
-| v0.13 More to do | Quests for A1, A2 and B1, one more type of media besides news, and one more game |
+| v0.13 More to do | Quests and speaking checks for A1 and A2, quests for writing, reading and listening, one more type of media besides news, and one more game |
 | v0.14 Light | The light theme, and a streak that you see in the sky |
+| v0.15 Extras | Room for new ideas along the way |
 | v1.0 Online | The first version for real users |
-| After v1.0 | Writing, reading and listening tracks, and RoD's memory |
+| After v1.0 | Checks for writing, reading and listening, and RoD's memory |
 
 Follow the progress under [milestones](https://github.com/Project-RoD/Project-RoD/milestones).
 
