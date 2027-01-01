@@ -251,3 +251,30 @@ def test_the_chat_you_used_last_comes_first(app, rod, set_date):
     assert [chat["id"] for chat in chats] == [first, second]
     assert chats[0]["last_message"] == "Hvem vant kampen?"
     assert [chat["date"][:10] for chat in chats] == ["2026-12-03", "2026-12-02"]
+
+
+# Given someone at any level, who talks or writes
+# When they send a message
+# Then RoD is told to always help when they ask for English, and to go on in Norwegian
+@pytest.mark.parametrize("talking", [True, False])
+@pytest.mark.parametrize("level", ["A1", "A2", "B1", "C1"])
+def test_rod_always_helps_with_english_when_asked(app, rod, level, talking):
+    app.choose_level(level)
+
+    app.chat("Hva betyr koselig?", talking=talking)
+
+    instructions = rod.requests[0][0]["content"]
+    assert "ber om engelsk, skal du alltid gi en kort engelsk oversettelse. Fortsett så samtalen på norsk." in instructions
+
+
+# Given someone at each level
+# When they want something explained, without asking for English
+# Then RoD is told to explain in Norwegian only from A2. At A1, the English translation comes along anyway
+@pytest.mark.parametrize("level", ["A1", "A2", "B1", "C1"])
+def test_english_only_comes_when_asked_from_a2(app, rod, level):
+    app.choose_level(level)
+
+    app.chat("Kan du forklare hva dugnad er?")
+
+    instructions = rod.requests[0][0]["content"]
+    assert ("Da forklarer du bare på norsk, uten engelske ord." in instructions) == (level != "A1")

@@ -135,3 +135,47 @@ def test_all_corrections_newest_first(app, checker):
 
     assert [one["user_text"] for one in app.all_corrections()] == ["Han gå til butikken", "Jeg gå til butikken"]
     assert [one["user_text"] for one in app.all_corrections(user="ola")] == ["Vi gå til butikken"]
+
+
+# Given someone at each level
+# When their message is checked
+# Then the explanation is in the language of the app: English at A1, and very simple Norwegian from A2
+@pytest.mark.parametrize("level, language", [
+    ("A1", "enkel engelsk"), ("A2", "veldig enkel norsk"), ("B1", "veldig enkel norsk"),
+])
+def test_explanations_are_in_the_language_of_the_app(app, checker, level, language):
+    app.choose_level(level)
+
+    app.chat("Jeg gå til butikken")
+
+    instructions = checker.requests[0][0]["content"]
+    assert f'"explanation". Skriv den på {language}' in instructions
+    assert ("Here is how" in instructions) == (level == "A1")
+
+
+# Given someone at any level
+# When they ask RoD what something means
+# Then the checker is told that asking for English is never a mistake
+@pytest.mark.parametrize("level", ["A1", "A2", "B1", "C1"])
+def test_asking_for_english_is_never_a_mistake(app, checker, level):
+    app.choose_level(level)
+
+    app.chat("Hva betyr koselig på engelsk?")
+
+    instructions = checker.requests[0][0]["content"]
+    assert "ber om engelsk eller en oversettelse, er det ALDRI en feil" in instructions
+    assert "Engelsk skal markeres som feil" not in instructions
+
+
+# Given someone at any level
+# When their message is checked
+# Then the checker is told to quote exactly what they wrote. From A2, it must also say why in one simple sentence
+@pytest.mark.parametrize("level", ["A1", "A2", "B1"])
+def test_explanations_quote_the_user_and_say_why(app, checker, level):
+    app.choose_level(level)
+
+    app.chat("Jeg gå til butikken")
+
+    instructions = checker.requests[0][0]["content"]
+    assert "NØYAKTIG det de skrev" in instructions
+    assert ("Si alltid hvorfor i én kort og enkel setning" in instructions) == (level != "A1")
