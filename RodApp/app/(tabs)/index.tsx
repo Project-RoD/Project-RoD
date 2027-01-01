@@ -12,7 +12,7 @@ import { longDate } from '../../utils/dates';
 import { Game, isFinished } from '../../utils/ordle';
 import type { Article } from '../../utils/talk_api';
 import { useLevel } from '../../utils/use_level';
-import { useNews } from '../../utils/use_news';
+import { inBokmal, useNews } from '../../utils/use_news';
 import { useOnOpen } from '../../utils/use_on_open';
 import { useOrdle } from '../../utils/use_ordle';
 import { useStreak } from '../../utils/use_streak';
@@ -77,10 +77,11 @@ export default function HomeScreen() {
   );
 }
 
-/** The newest at the user's level, or just the newest. NRK writes nothing at A1, so A1 gets A2. */
+/** The newest in bokmål at the user's level, or just the newest in bokmål. NRK writes nothing at A1, so A1 gets A2. */
 function pickArticle(articles: Article[], level: string | null): Article {
   const newsLevel = level === 'A1' ? 'A2' : level;
-  return articles.find((article) => article.level === newsLevel) ?? articles[0];
+  const toPickFrom = inBokmal(articles);
+  return toPickFrom.find((article) => article.level === newsLevel) ?? toPickFrom[0];
 }
 
 function describe(game: Game | null, texts: Texts['ordle']) {

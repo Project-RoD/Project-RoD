@@ -18,13 +18,15 @@ NRK_TIMEOUT = 10  # Seconds
 MAX_ARTICLES = 20
 SMALL_IMAGE_WIDTH = 640  # Sharp in a list on a phone, and a fifth of the size of the biggest one
 LEVELS = ("A2", "B1", "B2", "C1")
+LANGUAGES = ("bokmål", "nynorsk")
 
 refresh_lock = asyncio.Lock()
 
-async def rate_difficulty(title: str, summary: str) -> Optional[str]:
+async def rate_article(title: str, summary: str) -> tuple[Optional[str], Optional[str]]:
     """
-    Uses a small model to guess the reading level.
-    Returns None if the answer isn't a level.
+    Uses a small model to guess the reading level, and if it's bokmål or nynorsk.
+    NRK's web pages say which one it is too, but not always correctly.
+    Returns None for what the answer doesn't say clearly.
     """
     prompt = f"""
     Classify the Norwegian reading level of this news text.
@@ -37,7 +39,10 @@ async def rate_difficulty(title: str, summary: str) -> Optional[str]:
     - B2: Complex concrete/abstract topics.
     - C1: Demanding, implicit meaning.
 
-    CRITICAL: Respond with ONLY the two chars (e.g. "B1"). Do not write sentences.
+    Also say if the text is written in bokmål or nynorsk. Look at words such as "ikke"/"ikkje", "en"/"ein" and "fra"/"frå".
+    Names and quotes don't count.
+
+    CRITICAL: Respond with ONLY the level and the language (e.g. "B1 bokmål"). Do not write sentences.
     """
 
     response = await client.chat.completions.create(
@@ -48,8 +53,10 @@ async def rate_difficulty(title: str, summary: str) -> Optional[str]:
     content = response.choices[0].message.content or ""
     print(f"📊 Classified '{title[:20]}...' as: {content}")
 
-    level = content.strip(' ."\n').upper()
-    return level if level in LEVELS else None
+    level, _, language = content.strip(' ."\n').partition(" ")
+    if level.upper() not in LEVELS:
+        return None, None
+    return level.upper(), language.lower() if language.lower() in LANGUAGES else None
 
 def extract_images(entry) -> tuple[Optional[str], Optional[str]]:
     """NRK's own picture: the biggest one, and a small one for lists. None if the article has none."""
@@ -106,12 +113,12 @@ async def rate_new_articles():
         if article["level"]:
             continue
         try:
-            level = await rate_difficulty(article["title"], article["summary"])
+            level, language = await rate_article(article["title"], article["summary"])
         except Exception as e:
             print(f"⚠️ Could not rate the news, trying again next time: {e}")
             return
         if level:
-            db.set_media_level(article["link"], level)
+            db.set_media_level(article["link"], level, language)
 
 async def refresh_news():
     """Gets the news ready for next time."""

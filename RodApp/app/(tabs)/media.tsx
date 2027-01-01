@@ -13,7 +13,7 @@ import { startNewChat } from '../../utils/current_chat';
 import { publishedText } from '../../utils/dates';
 import type { Article } from '../../utils/talk_api';
 import { useCalm } from '../../utils/use_calm';
-import { useNews } from '../../utils/use_news';
+import { inBokmal, useNews } from '../../utils/use_news';
 
 // Only for the news: NRK writes nothing at A1. Songs, videos and books can be easier
 const NEWS_LEVELS = ['A2', 'B1', 'B2', 'C1'];
@@ -41,7 +41,8 @@ export default function MediaScreen() {
 }
 
 function News({ articles }: { articles: Article[] }) {
-  const { news: texts, dates } = useTexts();
+  const allTexts = useTexts();
+  const { news: texts } = allTexts;
   const { chosen, choose, level, setLevel } = useNews();
   const extraTop = useExtraTop();
   const calm = useCalm();
@@ -50,7 +51,7 @@ function News({ articles }: { articles: Article[] }) {
   useEffect(() => { page.current?.scrollTo({ y: 0, animated: !calm }); }, [chosen, calm]);
 
   const matching = articles.filter((article) => !level || article.level === level);
-  const big = matching.find(({ link }) => link === chosen?.link) ?? matching[0] ?? articles[0];
+  const big = matching.find(({ link }) => link === chosen?.link) ?? inBokmal(matching)[0] ?? inBokmal(articles)[0];
   const others = matching.filter((article) => article !== big);
   const picture = usePicture(big, big.picture);
 
@@ -76,7 +77,7 @@ function News({ articles }: { articles: Article[] }) {
         <View style={styles.headline}>
           <Text accessibilityRole="header" style={[type.newsHeadline, styles.text]}>{big.title}</Text>
         </View>
-        <Text style={[type.published, styles.about]}>{levelAndDate(big, dates)}</Text>
+        <Text style={[type.published, styles.about]}>{aboutArticle(big, allTexts)}</Text>
         <View style={styles.buttons}>
           <Button text={texts.discuss} onPress={discuss} style={[styles.button, styles.discuss]} />
           <Button second text={texts.read} onPress={read} style={styles.button} />
@@ -111,13 +112,13 @@ function News({ articles }: { articles: Article[] }) {
 }
 
 function ArticleRow({ article, onPress }: { article: Article; onPress: () => void }) {
-  const { dates } = useTexts();
+  const texts = useTexts();
   const picture = usePicture(article, article.smallPicture);
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.words}>
         <Text textBreakStrategy="balanced" style={[type.row, styles.text]}>{article.title}</Text>
-        <Text style={[type.label, styles.quiet]}>{levelAndDate(article, dates)}</Text>
+        <Text style={[type.label, styles.quiet]}>{aboutArticle(article, texts)}</Text>
       </View>
       {picture && <Image {...picture} contentFit="cover" transition={600} style={[styles.smallPicture, styles.toned]} />}
     </Pressable>
@@ -130,9 +131,9 @@ function usePicture(article: Article, source: string | null) {
   return source && article !== failed ? { source, onError: () => setFailed(article) } : null;
 }
 
-/** Such as "A2 · i dag 07.40", or only the part we know. */
-function levelAndDate({ level, published }: Article, dates: Texts['dates']) {
-  return [level, published && publishedText(published, dates)].filter(Boolean).join(' · ');
+/** Such as "A2 · i dag 07.40" or "B1 · nynorsk · i går", or only the part we know. */
+function aboutArticle({ level, language, published }: Article, { news, dates }: Texts) {
+  return [level, language === 'nynorsk' && news.nynorsk, published && publishedText(published, dates)].filter(Boolean).join(' · ');
 }
 
 const PICTURE = 250;

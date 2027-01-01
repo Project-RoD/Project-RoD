@@ -26,7 +26,7 @@ function everyText(texts: unknown, path = ''): [string, unknown][] {
 }
 
 // The same in both languages: names, and what is said in Norwegian. Some months are also written the same way
-const SAME = /^(talk\.title|talk\.greeting\.text|talk\.rodSaid|write\.articleQuestion|write\.send|home\.hello|ordle\.title|ordle\.start|dates\.longMonths\.\d+)$/;
+const SAME = /^(talk\.title|talk\.greeting\.text|talk\.rodSaid|write\.articleQuestion|write\.send|home\.hello|news\.nynorsk|ordle\.title|ordle\.start|dates\.longMonths\.\d+)$/;
 
 // Given all the texts in the app
 // When one of them is missing in a language, or was never translated

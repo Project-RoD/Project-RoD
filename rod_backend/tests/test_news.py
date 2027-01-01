@@ -38,8 +38,8 @@ def nrk(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def rater(monkeypatch):
-    """The AI that rates how hard an article is."""
-    fake = FakeAI("A2")
+    """The AI that says how hard an article is, and if it's bokmål or nynorsk."""
+    fake = FakeAI("A2 bokmål")
     monkeypatch.setattr(media_service, "client", fake)
     return fake
 
@@ -89,21 +89,34 @@ def test_a_failed_rating_is_tried_again(app, rater):
     assert levels(open_news(app)) == ["A2", "A2"]
 
 
-# Given the AI answers with something else than just a level
+# Given the AI answers with something else than just a level and a language
 # When the app is opened again
-# Then a clear level is used, and anything else is left out
-@pytest.mark.parametrize("answer, level", [
-    ("B2", "B2"),
-    (' "c1".\n', "C1"),
-    ("I think it is B1", None),
-    ("B3", None),
-    ("", None),
+# Then what is clear is used, and anything else is left out
+@pytest.mark.parametrize("answer, level, language", [
+    ("B2 nynorsk", "B2", "nynorsk"),
+    ("A2 bokmål", "A2", "bokmål"),
+    (' "c1 Nynorsk".\n', "C1", "nynorsk"),
+    ("B1", "B1", None),
+    ("B1 svensk", "B1", None),
+    ("I think it is B1 bokmål", None, None),
+    ("B3 bokmål", None, None),
+    ("", None, None),
 ])
-def test_only_real_levels_are_saved(app, rater, answer, level):
+def test_only_real_levels_and_languages_are_saved(app, rater, answer, level, language):
     rater.answer = answer
     open_news(app)
 
-    assert levels(open_news(app)) == [level, level]
+    assert [(news["level"], news["language"]) for news in open_news(app)] == [(level, language)] * 2
+
+
+# Given new articles
+# When RoD finds out how hard they are and which language they are in
+# Then it asks once for each article, not once for each question
+def test_the_language_costs_no_extra_calls(app, rater):
+    open_news(app)
+
+    assert len(rater.requests) == 2
+    assert all("nynorsk" in request[1]["content"] for request in rater.requests)
 
 
 # Given NRK doesn't answer
@@ -152,11 +165,12 @@ def test_the_newest_article_comes_first(app, nrk):
 
 # Given a database made before RoD saved the date
 # When the backend starts again and finds the same article at NRK
-# Then the article gets its date, and keeps the level that is already paid for
+# Then the article gets its date, and keeps the level that is already paid for. We don't pay again to get the language
 def test_an_older_database_gets_the_new_columns(app, rater):
     conn = db.get_connection()
     conn.execute("ALTER TABLE media_cache DROP COLUMN published_at")
     conn.execute("ALTER TABLE media_cache DROP COLUMN small_image_url")
+    conn.execute("ALTER TABLE media_cache DROP COLUMN language")
     conn.execute("INSERT INTO media_cache (link, title, level) VALUES ('https://nrk.no/bro', 'Ny bro i Hamar', 'B2')")
     conn.commit()
     conn.close()
@@ -164,7 +178,7 @@ def test_an_older_database_gets_the_new_columns(app, rater):
     open_news(app)
 
     bridge = next(news for news in open_news(app) if news["title"] == "Ny bro i Hamar")
-    assert (bridge["published_at"], bridge["level"]) == ("2026-12-31T08:14:00Z", "B2")
+    assert (bridge["published_at"], bridge["level"], bridge["language"]) == ("2026-12-31T08:14:00Z", "B2", None)
     assert "Ny bro" not in str(rater.requests)
 
 

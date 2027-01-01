@@ -84,12 +84,13 @@ def init_db():
         source TEXT,
         created_at TEXT,
         published_at TEXT,
-        small_image_url TEXT
+        small_image_url TEXT,
+        language TEXT
     )
     """)
     # Databases made before v0.10 don't have these yet
     columns = [row["name"] for row in cursor.execute("PRAGMA table_info(media_cache)")]
-    for column in ("published_at", "small_image_url"):
+    for column in ("published_at", "small_image_url", "language"):
         if column not in columns:
             cursor.execute(f"ALTER TABLE media_cache ADD COLUMN {column} TEXT")
     
@@ -386,9 +387,10 @@ def get_cached_media(limit=20) -> List[Dict]:
     conn.close()
     return [dict(row) for row in rows]
 
-def set_media_level(link: str, level: str):
+def set_media_level(link: str, level: str, language: Optional[str]):
+    """The language is "bokmål" or "nynorsk", or None if we don't know."""
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("UPDATE media_cache SET level = ? WHERE link = ?", (level, link))
+    cursor.execute("UPDATE media_cache SET level = ?, language = ? WHERE link = ?", (level, language, link))
     conn.commit()
     conn.close()
