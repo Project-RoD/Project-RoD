@@ -1,54 +1,58 @@
-import { useSyncExternalStore } from 'react';
+import { getShownLevel, Level, showLevel, useShownLevel } from './shown_level';
+import { readItem, saveItem } from './storage';
 import { getLevel, saveLevel } from './talk_api';
 import { useOnOpen } from './use_on_open';
 
-// Shared by every screen, so a new level shows everywhere at once. undefined until we know, null if it can't be fetched
-type Level = string | null | undefined;
-let shown: Level;
+const LEVEL_KEY = 'rod_level_v1';
+
 let saved: Level; // What the backend has
 let saving = 0;
 let lastSave: Promise<unknown> = Promise.resolve();
 
-const listeners = new Set<() => void>();
-function show(level: Level) {
-  shown = level;
-  listeners.forEach((listener) => { listener(); });
+/** Before the first screen, so the app starts in the right language, also without a connection. Never throws. */
+export async function loadLastLevel() {
+  const level = await readItem(LEVEL_KEY).catch((e) => console.warn('Could not read the last level', e));
+  if (!level || getShownLevel() !== undefined) return;
+  saved = level;
+  showLevel(level);
 }
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+
+function setSaved(level: string) {
+  if (level === saved) return;
+  saved = level;
+  saveItem(LEVEL_KEY, level).catch((e) => console.warn('Could not remember the level', e));
 }
 
 async function load() {
   try {
     const level = await getLevel();
     if (saving > 0) return; // The user has just picked another one
-    saved = level;
-    show(level);
+    setSaved(level);
+    showLevel(level);
   } catch (e) {
     console.warn('Could not get the level', e);
-    if (shown === undefined) show(null);
+    if (getShownLevel() === undefined) showLevel(null);
   }
 }
 
 /** The user's level. undefined until we know, and null if it can't be fetched. */
 export function useLevel(): Level {
   useOnOpen(load);
-  return useSyncExternalStore(subscribe, () => shown);
+  return useShownLevel();
 }
 
 /** Shows the new level at once. If it can't be saved, the old one comes back and this throws. */
 export async function changeLevel(level: string) {
-  show(level);
+  showLevel(level);
   saving++;
   // One at a time, so the last one the user picked is also the last one that is saved
   const save = lastSave.then(() => saveLevel(level));
   lastSave = save.catch(() => {});
   try {
     await save;
-    saved = level;
+    setSaved(level);
   } catch (e) {
-    if (shown === level) show(saved);
+    if (getShownLevel() === level) showLevel(saved);
     throw e;
   } finally {
     saving--;

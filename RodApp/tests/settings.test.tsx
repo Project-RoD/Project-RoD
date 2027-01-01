@@ -145,6 +145,20 @@ test('a level that could not be saved', async () => {
   expect(text()).not.toContain('Fikk ikke lagret nivået');
 });
 
+// Given someone at A1, who sees the app in English
+// When they change to A2
+// Then the app is in Norwegian at once. Before that, the screen told them so
+test('the app changes to Norwegian when you leave A1', async () => {
+  mockGetLevel.mockResolvedValue('A1');
+  await open('level');
+  expect(text()).toContain('From A2, the whole app is in Norwegian.');
+
+  await tap('radio', 'A2');
+
+  expect(text()).toContain('Du kan bytte når som helst.');
+  expect(text()).not.toContain('Norwegian');
+});
+
 // Given a slow connection
 // When you tap A1 and then B1
 // Then they are saved one at a time, so B1 is the one that stays
