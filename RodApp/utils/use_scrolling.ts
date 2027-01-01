@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanGestureConfig, TapGestureConfig, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import {
-  cancelAnimation, Easing, useAnimatedReaction, useDerivedValue, useSharedValue, withSpring, withTiming,
+  cancelAnimation, Easing, ReduceMotion, useAnimatedReaction, useDerivedValue, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import {
@@ -118,7 +118,7 @@ export function useScrolling(canScroll: boolean, hasCorrection: (key: string) =>
     onDeactivate: (e) => {
       'worklet';
       const last = finger.get();
-      if (last && !calm && !e.canceled) finger.set({ ...last, speed: e.velocityY });
+      if (last && !e.canceled) finger.set({ ...last, speed: e.velocityY });
     },
     onFinalize: () => {
       'worklet';
@@ -126,9 +126,10 @@ export function useScrolling(canScroll: boolean, hasCorrection: (key: string) =>
       finger.set(null);
       if (!now || !last || now.space.waiting) return;
       const { target, speed } = glideFrom(line.get(), last, now.blocks, now.space);
-      if (target !== line.get()) line.set(withSpring(target, { ...GLIDE, velocity: speed }));
+      // Also when nothing else may move: your finger started this, and the other lists on the phone glide too
+      if (target !== line.get()) line.set(withSpring(target, { ...GLIDE, velocity: speed, reduceMotion: ReduceMotion.Never }));
     },
-  }), [canScroll, calm, layout, line, finger]);
+  }), [canScroll, layout, line, finger]);
   const tap = useCallback((key: string, age: number) => latestTap.current(key, age), []);
   const press = useMemo((): TapGestureConfig => ({
     enabled: canScroll,
