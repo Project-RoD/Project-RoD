@@ -1,4 +1,5 @@
 import { beforeEach, expect, jest, test } from '@jest/globals';
+import appSettings from '../app.json';
 import { allTexts, firstLaunch } from '../constants/texts';
 import { longDate, publishedText, whenText } from '../utils/dates';
 
@@ -40,6 +41,17 @@ test('every text exists in both languages', () => {
   expect(inNorwegian.filter(([path, text]) => text === inEnglish.get(path) && !SAME.test(path))).toEqual([]);
 });
 
+// Given all the English texts, also the one the phone shows when it asks for the microphone
+// When one of them is spelled the British way, such as "practise" or "colour"
+// Then this fails and shows it, because the app uses American English
+test('the English is American', () => {
+  const british = /practis|colour|favour|neighbour|behaviour|centre|grey|towards|learnt|cancelled|(organ|real|recogn|apolog|memor)is[ei]/i;
+  const texts = [...everyText(english), ...everyText(firstLaunch), ...everyText(appSettings)];
+
+  expect(texts.length).toBeGreaterThan(100);
+  expect(texts.filter(([, text]) => british.test(String(text)))).toEqual([]);
+});
+
 // Given one or more of something
 // When the app says how many
 // Then it is right in both languages
@@ -63,7 +75,7 @@ test('dates in both languages', () => {
   ];
 
   expect(show(norwegian)).toEqual(['Tirsdag 29. desember', 'i dag 07.40', '07.40', '17. mai', '17. mai', 'mai 2025']);
-  expect(show(english)).toEqual(['Tuesday 29 December', 'today 07:40', '07:40', '17 May', '17 May', 'May 2025']);
+  expect(show(english)).toEqual(['Tuesday, December 29', 'today 07:40', '07:40', 'May 17', 'May 17', 'May 2025']);
 });
 
 // Given a new user, before we know their level
