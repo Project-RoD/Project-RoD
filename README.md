@@ -1,29 +1,34 @@
 # RoD
 
-RoD (*Rettskriving og Dialog*, "spelling and dialogue") is an app for practising Norwegian by chatting with an AI. It never interrupts you to correct a mistake. A second AI checks your messages in the background, and you look at the corrections when you want to.
+RoD (*Rettskriving og Dialog*, "spelling and dialogue") is an app for practicing Norwegian by chatting with an AI. It never interrupts you to correct a mistake. A second AI checks your messages in the background, and you look at the corrections when you want to.
 
 RoD is for adults who recently moved to Norway. The goal is to help them get from everyday chatting to B1, the level where you manage most everyday situations.
 
-**Status:** in development. There is no public version yet, so you run RoD on your own computer and phone.
+**Status:** in development. RoD is still experimental, and a lot will probably change. There is no public version yet, so you run RoD on your own computer and phone.
+
+<img src="docs/app.png" alt="Eight screens from RoD in two rows. First row: choosing a level on the first launch, the home screen, talking at A1 with an English translation, and writing. Second row: a correction opened in the chat, the list of corrections, the news, and Ordle">
+
+*Screenshots of the app, with a made-up chat and made-up news.*
 
 ---
 
 ## What You Can Do Today
 
-* **Chat with RoD** by typing or by voice. If you speak, RoD answers out loud.
-* **Choose your level.** At A1, RoD writes simple Norwegian with an English translation. At A2, it writes simple Norwegian only. From B1, it talks like a Norwegian friend, slang included.
-* **See your corrections.** Tap the lightbulb to see what you wrote, a better version and a short explanation in English.
-* **Read the news.** RoD shows the latest articles from NRK, with an estimated reading level. Tap "Diskuter" to talk about one with RoD.
-* **Play Ordle,** a Norwegian word game: guess a five-letter word in six tries.
-* **Keep a streak** by chatting or winning a word game every day.
-* **Go back to earlier chats** from the menu.
+* **Talk or write with RoD.** When you talk, RoD answers out loud and its words light up as they are spoken. When you write, you choose if RoD reads its answers aloud.
+* **Choose your level.** At A1, RoD writes simple Norwegian with an English translation. At A2, it writes simple Norwegian only. From B1, it talks like a Norwegian friend, slang included. You can always ask what something means in English.
+* **Start in English.** At A1, the app itself is in English. From A2, it's in Norwegian.
+* **See your corrections.** The words that changed light up in your message. Tap the message to see the right version and why. The explanation is in English at A1, and in simple Norwegian from A2. All your corrections are also in one list.
+* **Read the news.** RoD shows the latest articles from NRK, with an estimated reading level. It tells you when an article is in nynorsk, the other written form of Norwegian. Tap "Diskuter med RoD" to talk about one.
+* **Play Ordle,** a Norwegian word game with one new word a day: guess five letters in six tries.
+* **Keep a streak** by chatting or solving today's word.
+* **Go back to earlier chats,** and give them new names.
 
 ### What's missing
 
-* Only Android has been tested, not iPhone.
-* The level test, video, music and books are only placeholders.
-* The reading levels on news articles are rough. RoD judges them from the title and summary, not the whole article.
-* The very first time you open the app, there is no news. RoD fetches it in the background, so open the app again after a minute.
+* RoD has only been tested on Android. Nobody has tried it on an iPhone yet.
+* The map only says that something new is coming.
+* RoD judges the level and language of a news article from the title and summary, not the whole article. The levels are rough.
+* News articles get their level in the background, so a new one has none until you open the news again.
 * You can't delete a chat in the app yet.
 
 Known bugs are listed in the [issues](https://github.com/Project-RoD/Project-RoD/issues).
@@ -51,9 +56,9 @@ The check runs after the reply is sent, so you don't wait for it. The weak spot 
 
 ## Where RoD Is Going
 
-Most of this isn't in the app yet. It's what we're building towards.
+Most of this isn't in the app yet. It's what we're building toward.
 
-**Practise real life.** Quests are everyday situations, such as buying something on Finn or chatting with a neighbour. RoD plays the other person, and something unexpected always happens. If you do it for real afterwards, tell RoD in Norwegian how it went.
+**Practice real life.** Quests are everyday situations, such as buying something on Finn or chatting with a neighbor. RoD plays the other person, and something unexpected always happens. If you do it for real afterward, tell RoD in Norwegian how it went.
 
 **Choose your own path to B1.** Quests form a star map with four tracks: speaking, writing, reading and listening. B1 is the North Star. You choose where to go next.
 
@@ -61,19 +66,21 @@ Most of this isn't in the app yet. It's what we're building towards.
 
 **Get help that fits you.** RoD will remember the mistakes you often make and what you tell it about your life, and use that to choose topics and quests. You can see, correct and delete what it remembers.
 
-**A calm new design.** The dark theme is inspired by mørketida, the dark Norwegian winter. When you speak, the buttons fade away and only the words are left. A light theme inspired by midnattssol, the midnight sun, comes later.
+**A light theme.** Today's dark design is inspired by mørketida, the dark Norwegian winter. A light one inspired by midnattssol, the midnight sun, comes later.
 
 | Milestone | What it adds |
 |---|---|
 | v0.8 Solid base | Easy setup, automatic tests, one user ID per device |
 | v0.9 Everything works | Known bugs fixed, unfinished parts hidden |
-| v0.10 Polished | The new design, and a sign when you have a new correction |
-| v0.11 B1 speaking | The first five quests and the B1 speaking check |
+| v0.10 Polished | The new design, corrections inside the chat, and the app in English at A1 |
+| v0.11 B1 speaking | The first five quests, the B1 speaking check, and a short tutorial |
 | v0.12 Safe for users | Secure accounts, cost limits, and control over your own data |
+| v0.13 More to do | Quests for A1, A2 and B1, one more type of media besides news, and one more game |
+| v0.14 Light | The light theme, and a streak that you see in the sky |
 | v1.0 Online | The first version for real users |
 | After v1.0 | Writing, reading and listening tracks, and RoD's memory |
 
-Follow the progress under [milestones](https://github.com/Project-RoD/Project-RoD/milestones). Plans can change.
+Follow the progress under [milestones](https://github.com/Project-RoD/Project-RoD/milestones).
 
 ---
 
@@ -86,18 +93,19 @@ The app on your phone talks to a backend on your computer. The backend stores th
 | App (`RodApp/`) | React Native, Expo, TypeScript |
 | Backend (`rod_backend/`) | Python, FastAPI, SQLite |
 | Chat replies | OpenAI GPT-6.2 Sol |
-| Corrections and news levels | OpenAI GPT-6 Luna |
+| Corrections, chat titles and news levels | OpenAI GPT-6 Luna |
 | Speech to text | OpenAI Whisper |
 | RoD's voice | ElevenLabs |
 | News | NRK's RSS feed |
+| Words in Ordle | Made from [Norsk ordbank – bokmål 2005](https://hdl.handle.net/21.11146/5), Språkbanken at Nasjonalbiblioteket, CC BY |
 
 ### Where your data goes
 
 * Your chats are stored in `rod_backend/rod.db` on the computer that runs the backend. They are not encrypted.
-* Your messages and voice recordings are sent to OpenAI. When you use voice, RoD's reply is sent to ElevenLabs.
+* Your messages and voice recordings are sent to OpenAI. When RoD speaks, its reply is sent to ElevenLabs.
 * There is no login. The app creates a random user ID and keeps it on your device.
 
-**Don't put the backend on the internet yet.** Without a login, other people could read your chats and spend your AI credits. Secure accounts come in v0.12.
+RoD can't go online yet. It needs secure accounts first, and they come in v0.12.
 
 ---
 
@@ -119,7 +127,8 @@ RoD has two parts: a backend that runs on your computer, and an app that runs on
 |---|---|
 | Send a message | OpenAI twice: for the reply and the grammar check. Once more per chat, to give it a title |
 | Send a voice message | Also OpenAI to understand it, and ElevenLabs credits for the spoken reply |
-| Open the home screen or the Media Hub | OpenAI once for each new article, up to 20 at a time |
+| Turn on RoD's voice while you write | Also ElevenLabs credits for each reply |
+| Open the home screen or the news | OpenAI once for each new article, up to 20 at a time |
 
 Set a spending limit in your OpenAI account before you start.
 
@@ -184,7 +193,7 @@ RoD's voices belong to our ElevenLabs account, so RoD may be silent with your ke
        "male": "your-voice-id",
    ```
 
-5. Stop the backend with Ctrl+C and start it again. Then send RoD a voice message. It only speaks when you do.
+5. Stop the backend with Ctrl+C and start it again. Then talk to RoD.
 
 Voices from ElevenLabs' Voice Library don't work here on the free plan, so create one instead of picking one there.
 
@@ -192,7 +201,7 @@ Voices from ElevenLabs' Voice Library don't work here on the free plan, so creat
 
 * **The app opens, but nothing loads:** open `http://<your IPv4 address>:8000/docs` in the browser on your phone. If that doesn't open either, check that both are on the same Wi-Fi, and that the Windows firewall allows Python.
 * **Expo Go says the project is incompatible:** the project uses Expo SDK 58. Get the matching Expo Go from [expo.dev/go](https://expo.dev/go).
-* **RoD answers your voice messages in text, but not out loud:** [give RoD a voice](#4-give-rod-a-voice). If you already did, check in ElevenLabs that your API key is allowed to use Text to Speech.
+* **RoD answers in text, but not out loud:** [give RoD a voice](#4-give-rod-a-voice). If you already did, check in ElevenLabs that your API key is allowed to use Text to Speech.
 * **You changed `RodApp/.env`:** restart the app with `npx expo start -c`.
 
 ### Running the Tests
@@ -202,7 +211,7 @@ From `rod_backend/`:
 .venv\Scripts\python -m pip install -r ..\requirements-dev.txt
 .venv\Scripts\python -m pytest
 ```
-The tests use a fake AI and a temporary database, so they are free, need no API keys and never touch your own data. "1 xfailed" is a known bug that has its own issue.
+The tests use a fake AI and a temporary database, so they are free, need no API keys and never touch your own data.
 
 The app has its own tests. From `RodApp/`:
 ```bash
