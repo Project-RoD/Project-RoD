@@ -1,4 +1,5 @@
-// Auto-generated from Norsk Ordbank
+// Every word with five letters in "Norsk ordbank – bokmål 2005" from Språkbanken at Nasjonalbiblioteket, in capital letters.
+// Licence: CC BY. Source: https://hdl.handle.net/21.11146/5
 export const VALID_GUESSES = [
   "AAGOT", "AAKRE", "AANON", "AASEN", "ABAYA", "ABBED", "ABBOR", "ABEBA", "ABERA", "ABERE",
   "ABORT", "ABROT", "ACCRA", "ACIDA", "ACREN", "ACRES", "ACYLA", "ADDER", "ADDIS", "ADEPT",

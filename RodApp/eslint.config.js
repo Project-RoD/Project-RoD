@@ -8,14 +8,10 @@ module.exports = defineConfig([
     ignores: ['dist/*'],
   },
   {
-    // New rules in SDK 58 that older screens don't follow yet.
-    // Warnings for now, so they can be fixed one screen at a time.
+    // A warning, because app/_layout.tsx loads the user this way on purpose
     files: ['**/*.{ts,tsx}'],
     rules: {
-      'react-hooks/immutability': 'warn',
-      'react-hooks/purity': 'warn',
       'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/static-components': 'warn',
     },
   },
 ]);
