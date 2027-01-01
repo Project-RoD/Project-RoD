@@ -51,6 +51,12 @@ export function NewsProvider({ children }: { children: ReactNode }) {
   return <NewsContext value={news}>{children}</NewsContext>;
 }
 
+/** People learn bokmål, so the article we pick for them is in bokmål. If none is, any article will do. */
+export function inBokmal(articles: Article[]): Article[] {
+  const bokmal = articles.filter(({ language }) => language === 'bokmål');
+  return bokmal.length > 0 ? bokmal : articles;
+}
+
 export function useNews(): News {
   const news = useContext(NewsContext);
   if (!news) throw new Error('The news needs NewsProvider around the tabs');

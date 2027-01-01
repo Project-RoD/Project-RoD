@@ -32,8 +32,8 @@ jest.mock('../utils/talk_api', () => ({
   getNews: () => mockApi.getNews(), getLevel: () => mockApi.getLevel(), getStreak: () => mockApi.getStreak(),
 }));
 
-const article = (title: string, level: string | null): Article => (
-  { title, level, link: title, summary: '', picture: null, smallPicture: null, published: null }
+const article = (title: string, level: string | null, language: string | null = null): Article => (
+  { title, level, language, link: title, summary: '', picture: null, smallPicture: null, published: null }
 );
 const NEWS = [article('Nyest', null), article('Vanskelig', 'B1'), article('Lett', 'A2'), article('Lett, men eldre', 'A2')];
 
@@ -85,6 +85,19 @@ test.each([
   mockApi.getLevel.mockResolvedValue(level);
 
   expect((await openHjem()).text()).toContain(`${shown}Ordle`);
+});
+
+// Given that the newest article at your level is in nynorsk
+// When Hjem opens
+// Then it shows one in bokmål instead: at your level if there is one, or else the newest. Nynorsk only comes if that's all there is
+test.each([
+  [[article('Nytt', 'A2', 'nynorsk'), article('Vanskelig', 'B1', 'bokmål'), article('Lett', 'A2', 'bokmål')], 'LettA2'],
+  [[article('Nytt', 'A2', 'nynorsk'), article('Vanskelig', 'B1', 'bokmål')], 'VanskeligB1'],
+  [[article('Nyast', 'B1', 'nynorsk'), article('Nytt', 'A2', 'nynorsk')], 'NyttA2'],
+])('the news on Hjem is in bokmål (%#)', async (today, shown) => {
+  mockApi.getNews.mockResolvedValue(today);
+
+  expect((await openHjem()).text()).toContain(`Nyheter${shown}Ordle`);
 });
 
 // Given an article on Hjem, and a level that was chosen in Medier earlier

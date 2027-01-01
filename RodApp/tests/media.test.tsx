@@ -30,7 +30,7 @@ jest.mock('expo-router', () => {
   };
 });
 
-type News = { title: string; level: string | null; published_at?: string; image_url?: string; small_image_url?: string }[];
+type News = { title: string; level: string | null; language?: string; published_at?: string; image_url?: string; small_image_url?: string }[];
 const answer = (news: News, ok = true) => ({
   ok,
   json: async () => ({
@@ -103,6 +103,45 @@ test('a missing date or level is left out', async () => {
 
   expect(medier.text()).toContain('Uten nivåi dag 09.14Diskuter');
   expect(medier.text()).toMatch(/Uten datoA2$/);
+});
+
+const MIXED: News = [
+  { ...FOUR[0], language: 'nynorsk' }, { ...FOUR[1], language: 'bokmål' }, { ...FOUR[2], language: 'nynorsk' }, { ...FOUR[3], language: 'bokmål' },
+];
+
+// Given that the newest article is in nynorsk
+// When Medier opens
+// Then the big one is in bokmål, and the nynorsk ones stay in the list and say so
+test('the big article is in bokmål, and nynorsk is marked', async () => {
+  const medier = await openMedier(MIXED);
+
+  expect(medier.text()).toContain('NyheterToget er fulltA2 · i dag 07.40Diskuter');
+  expect(medier.text()).toContain('Snø i HamarA2 · nynorsk · i dag 09.14Åpent på søndagB1 · nynorsk · i gårIsen smelterB2 · 28. des.');
+});
+
+// Given articles in bokmål and nynorsk
+// When you tap one in nynorsk, or choose a level that only has nynorsk
+// Then it becomes the big one, like any other article
+test('nynorsk can still be read', async () => {
+  const medier = await openMedier(MIXED);
+
+  await medier.tap('Snø i Hamar');
+  expect(medier.text()).toContain('NyheterSnø i HamarA2 · nynorsk · i dag 09.14Diskuter');
+
+  await medier.tap('B1');
+  expect(medier.text()).toContain('NyheterÅpent på søndagB1 · nynorsk · i gårDiskuter');
+
+  await medier.tap('C1');
+  expect(medier.text()).toContain('NyheterToget er fullt');
+});
+
+// Given that every article is in nynorsk
+// When Medier opens
+// Then the newest is the big one
+test('only nynorsk today', async () => {
+  const medier = await openMedier(FOUR.map((article) => ({ ...article, language: 'nynorsk' })));
+
+  expect(medier.text()).toContain('NyheterSnø i HamarA2 · nynorsk · i dag 09.14Diskuter');
 });
 
 // Given articles with a big and a small picture, one with only a big one, and one without
