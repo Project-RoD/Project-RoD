@@ -42,9 +42,3 @@ export async function levelIsChosen() {
   user = Promise.resolve({ id, isNew: false });
   await deleteItem(NEEDS_LEVEL_KEY).catch((e) => console.warn('Could not save that the level is chosen', e));
 }
-
-// Helper to clear ID (for "Logout" button later)
-export async function clearUserId() {
-  await deleteItem(USER_ID_KEY);
-  user = null;
-}

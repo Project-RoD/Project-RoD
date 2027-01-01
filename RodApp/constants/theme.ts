@@ -64,13 +64,11 @@ function style(weight: 400 | 500 | 600, fontSize: number, lineHeight: number, sp
 }
 
 export const type = {
-  bigMoment: style(500, 46, 52, -0.03),
   yourLevel: style(500, 62, 66, -0.04),
   headline: style(500, 40, 45, -0.035),
   screenTitle: style(500, 38, 43, -0.03),
   newsHeadline: style(500, 30, 35, -0.03),
   gameTitle: style(500, 32, 37, -0.03),
-  sectionTitle: style(500, 24, 30, -0.02),
   tabTitle: style(500, 24, 32, -0.02),
   row: style(500, 18, 23),
   rowPlain: style(400, 18, 23),

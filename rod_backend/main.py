@@ -170,8 +170,7 @@ async def handle_chat(request: UserMessage, background_tasks: BackgroundTasks):
             
             DINE INSTRUKSER FOR DENNE SAMTALEN:
             1. **FOKUS:** Hele denne samtalen skal handle om denne artikkelen.
-            2. **SVAR PÅ SPØRSMÅL:** 
-            3. **LED SAMTALEN:** Etter at du har svart, still et spørsmål tilbake om hva brukeren mener om saken.
+            2. **LED SAMTALEN:** Etter at du har svart, still et spørsmål tilbake om hva brukeren mener om saken.
             """
         }
         # Injects it at the BEGINNING of the history sent to AI
